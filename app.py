@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -7,76 +8,90 @@ from ml_engine import auto_clean_data, forecast_metric, detect_anomalies
 from report_gen import create_pdf_report
 
 st.set_page_config(
-    page_title="InsightIQ | Executive BI & Analytics",
+    page_title="InsightIQ | AI Decision & Diagram Studio",
     layout="wide",
     page_icon="📊",
     initial_sidebar_state="expanded"
 )
 
+# Animated GIFs & Stickers (reliable public assets with safe fallbacks)
+HERO_GIF_URL = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/3o7abB06u9bNzA8luU/giphy.gif"
+STICKER_PULSE = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/l0HlBO7eyXzSZkJri/giphy.gif"
+
 st.markdown("""
     <style>
     .stApp {
-        background: linear-gradient(180deg, #071120 0%, #050B14 100%);
+        background: radial-gradient(circle at 15% 10%, #132C52 0%, #071222 50%, #040A14 100%);
         color: #EAF2FF;
     }
-    .top-banner {
-        background: linear-gradient(120deg, #0D1F3C 0%, #112A52 60%, #0B1930 100%);
-        border: 1px solid rgba(56, 189, 248, 0.22);
-        border-radius: 16px;
+    .hero-box {
+        background: linear-gradient(125deg, rgba(15, 37, 72, 0.94) 0%, rgba(19, 51, 96, 0.92) 55%, rgba(9, 22, 44, 0.96) 100%);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        border-radius: 18px;
         padding: 20px 24px;
         margin-bottom: 18px;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
     }
-    .top-tag {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.8px;
-        text-transform: uppercase;
-        color: #38BDF8;
-        background: rgba(56, 189, 248, 0.12);
-        border: 1px solid rgba(56, 189, 248, 0.3);
-        padding: 3px 10px;
+    .sticker-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.38);
+        color: #7DD3FC;
+        padding: 4px 12px;
         border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        margin-right: 8px;
         margin-bottom: 8px;
     }
-    .top-title {
-        font-size: 28px;
-        font-weight: 700;
-        color: #FFFFFF;
-        margin: 0 0 4px 0;
-        line-height: 1.2;
+    .sticker-green {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(16, 185, 129, 0.4);
+        color: #6EE7B7;
     }
-    .top-sub {
-        font-size: 13.5px;
-        color: #9FB5D4;
+    .sticker-amber {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.4);
+        color: #FCD34D;
+    }
+    .hero-title {
+        font-size: 30px;
+        font-weight: 800;
+        color: #FFFFFF;
+        margin: 4px 0 6px 0;
+        letter-spacing: -0.3px;
+    }
+    .hero-sub {
+        font-size: 14px;
+        color: #B4C8E6;
         margin: 0;
     }
     div[data-testid="metric-container"] {
-        background: #0C1B33;
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-radius: 14px;
+        background: linear-gradient(160deg, rgba(14, 33, 62, 0.92), rgba(9, 21, 41, 0.95));
+        border: 1px solid rgba(125, 211, 252, 0.2);
+        border-radius: 15px;
         padding: 15px 18px;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        transition: transform 0.2s ease, border-color 0.2s ease;
     }
     div[data-testid="metric-container"]:hover {
-        border-color: rgba(56, 189, 248, 0.55);
+        transform: translateY(-3px);
+        border-color: #38BDF8;
     }
     .stButton > button, .stDownloadButton > button {
-        border-radius: 10px;
+        border-radius: 11px;
         font-weight: 600;
-        border: 1px solid rgba(56, 189, 248, 0.32);
+        border: 1px solid rgba(56, 189, 248, 0.35);
     }
     .stButton > button:hover, .stDownloadButton > button:hover {
         border-color: #38BDF8;
-    }
-    div[data-testid="stExpander"] {
-        background: #0C1B33;
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-radius: 12px;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
     }
     </style>
 """, unsafe_allow_html=True)
+
 
 def ask_gemini(key, prompt_text):
     genai.configure(api_key=key.strip())
@@ -116,16 +131,94 @@ def ask_gemini(key, prompt_text):
 
     return "⚠️ All available Gemini models failed:\n" + "\n".join(errors[-2:])
 
-st.markdown("""
-    <div class="top-banner">
-        <div class="top-tag">InsightIQ • Decision Intelligence Platform</div>
-        <div class="top-title">Automated Data Analysis & Business Intelligence</div>
-        <div class="top-sub">Clean messy spreadsheets, uncover performance drivers, forecast trends, simulate scenarios, and generate executive briefs.</div>
-    </div>
-""", unsafe_allow_html=True)
+
+def extract_mermaid_code(text):
+    cleaned = text.strip()
+    if "```mermaid" in cleaned:
+        cleaned = cleaned.split("```mermaid", 1)[1]
+        if "```" in cleaned:
+            cleaned = cleaned.split("```", 1)[0]
+    elif "```" in cleaned:
+        parts = cleaned.split("```")
+        if len(parts) >= 2:
+            cleaned = parts[1]
+    return cleaned.strip()
+
+
+def render_mermaid_diagram(mermaid_code, height=430):
+    safe_code = mermaid_code.replace("</script>", "<\\/script>")
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({{
+          startOnLoad: true,
+          theme: 'dark',
+          themeVariables: {{
+            primaryColor: '#13315C',
+            primaryTextColor: '#EAF2FF',
+            primaryBorderColor: '#38BDF8',
+            lineColor: '#38BDF8',
+            secondaryColor: '#0C1E38',
+            tertiaryColor: '#173A6B'
+          }}
+        }});
+      </script>
+      <style>
+        body {{
+          margin: 0;
+          padding: 16px;
+          background: #081426;
+          color: #EAF2FF;
+          font-family: sans-serif;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          min-height: 360px;
+          border-radius: 14px;
+        }}
+        .mermaid {{
+          width: 100%;
+          text-align: center;
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="mermaid">
+{safe_code}
+      </div>
+    </body>
+    </html>
+    """
+    components.html(html, height=height, scrolling=True)
+
+
+# Top Animated Hero Banner
+h_col1, h_col2 = st.columns([4.5, 1.2])
+with h_col1:
+    st.markdown("""
+        <div class="hero-box">
+            <div>
+                <span class="sticker-pill">✨ AI BI STUDIO v2.0</span>
+                <span class="sticker-pill sticker-green">📈 LIVE FORECASTING</span>
+                <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
+            </div>
+            <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
+            <div class="hero-sub">Dynamic data cleaning, interactive charts, predictive ML models, what-if simulations, and AI-generated visual diagrams.</div>
+        </div>
+    """, unsafe_allow_html=True)
+
+with h_col2:
+    st.markdown("##### 🎞️ Live Engine")
+    try:
+        st.image(HERO_GIF_URL, use_container_width=True)
+    except Exception:
+        st.info("⚡ AI Engine Ready")
 
 with st.sidebar:
-    st.markdown("### ⚙️ Workspace Controls")
+    st.markdown("### ⚙️ Control Center")
     secret_key = ""
     try:
         secret_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -133,10 +226,16 @@ with st.sidebar:
         secret_key = ""
     api_key = st.text_input("Gemini API Key", type="password", value=secret_key, placeholder="Paste API key...")
     uploaded_file = st.file_uploader("Upload Dataset (CSV / Excel)", type=["csv", "xlsx"])
+
     if st.button("🚀 Load Sample Business Data", use_container_width=True):
         st.session_state["use_sample"] = True
         st.session_state.pop("df", None)
         st.rerun()
+
+    st.markdown("---")
+    st.markdown("##### 🧩 Quick Stickers")
+    st.caption("🎯 Filter data • 🧹 Auto-clean • 🔮 Forecast • 🧠 Diagram")
+
 
 @st.cache_data
 def get_sample_data():
@@ -156,6 +255,7 @@ def get_sample_data():
         "Units_Sold": np.random.randint(20, 250, 150)
     })
 
+
 if uploaded_file is not None:
     raw_df = pd.read_csv(uploaded_file) if uploaded_file.name.lower().endswith(".csv") else pd.read_excel(uploaded_file)
     st.session_state["df"] = raw_df
@@ -164,13 +264,11 @@ elif st.session_state.get("use_sample") and "df" not in st.session_state:
 
 if "df" in st.session_state:
     base_df = st.session_state["df"].copy()
-    numeric_all = base_df.select_dtypes(include=np.number).columns.tolist()
     cat_all = [c for c in base_df.select_dtypes(exclude=np.number).columns.tolist() if "date" not in c.lower()]
 
     filtered_df = base_df.copy()
     with st.sidebar:
         if cat_all:
-            st.markdown("---")
             st.markdown("### 🎯 Segment Filters")
             filter_col = st.selectbox("Filter Dimension", ["None"] + cat_all)
             if filter_col != "None":
@@ -186,9 +284,23 @@ if "df" in st.session_state:
     missing_pct = (df.isnull().sum().sum() / max(df.size, 1)) * 100
     health_score = round(max(0.0, 100.0 - missing_pct), 1)
 
+    # Interactive Sticker Strip
+    status_badge = "✅ HEALTHY DATASET" if health_score >= 95 else "🧹 CLEANING RECOMMENDED"
+    badge_class = "sticker-green" if health_score >= 95 else "sticker-amber"
+    st.markdown(
+        f"""
+        <div style="margin-bottom: 10px;">
+            <span class="sticker-pill {badge_class}">{status_badge} ({health_score}%)</span>
+            <span class="sticker-pill">📊 {len(df):,} ACTIVE ROWS</span>
+            <span class="sticker-pill">🧩 {len(df.columns)} COLUMNS</span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     h_left, h_b1, h_b2 = st.columns([4.2, 1.1, 1.2])
     with h_left:
-        st.markdown("### 📌 KPI Snapshot")
+        st.markdown("### 📌 Executive KPI Overview")
     with h_b1:
         if st.button("🧹 Auto-Clean", use_container_width=True):
             st.session_state["df"] = auto_clean_data(base_df)
@@ -203,7 +315,7 @@ if "df" in st.session_state:
         "Data Health Score": f"{health_score}%"
     }
     k1.metric("Total Records", kpi_dict["Total Records"], delta=f"{len(df.columns)} fields")
-    k2.metric("Data Health Score", kpi_dict["Data Health Score"], delta="Optimal" if health_score == 100 else "Action needed")
+    k2.metric("Data Health Score", kpi_dict["Data Health Score"], delta="Optimal" if health_score == 100 else "Needs Cleaning")
 
     if len(numeric_cols) >= 1:
         val1 = f"{df[numeric_cols[0]].sum():,.0f}"
@@ -224,201 +336,15 @@ if "df" in st.session_state:
 
     st.markdown("")
 
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
         "📈 BI Explorer",
         "🔮 Forecast & Anomalies",
         "🎛️ What-If Simulator",
+        "🧠 AI Diagram Studio",
         "🤖 AI Brief & PDF",
         "💬 Ask Your Data"
     ])
 
     with tab1:
         if cat_cols and numeric_cols:
-            s_col1, s_col2 = st.columns(2)
-            with s_col1:
-                x_col = st.selectbox("Group By (Dimension)", cat_cols)
-            with s_col2:
-                y_col = st.selectbox("Metric (Measure)", numeric_cols)
-
-            grouped = df.groupby(x_col, as_index=False)[y_col].sum().sort_values(y_col, ascending=False)
-            top_item = grouped.iloc[0][x_col]
-            top_val = grouped.iloc[0][y_col]
-            st.caption(f"Leading segment for **{y_col}**: **{top_item}** ({top_val:,.0f})")
-
-            c1, c2 = st.columns(2)
-            with c1:
-                fig_bar = px.bar(
-                    grouped,
-                    x=x_col,
-                    y=y_col,
-                    color=x_col,
-                    text_auto=".2s",
-                    title=f"{y_col} by {x_col}",
-                    template="plotly_dark"
-                )
-                fig_bar.update_layout(
-                    paper_bgcolor="#0C1B33",
-                    plot_bgcolor="#081326",
-                    margin=dict(t=45, b=20, l=12, r=12),
-                    showlegend=False
-                )
-                st.plotly_chart(fig_bar, use_container_width=True)
-
-            with c2:
-                fig_donut = px.pie(
-                    grouped,
-                    names=x_col,
-                    values=y_col,
-                    hole=0.52,
-                    title=f"{y_col} Contribution Share",
-                    template="plotly_dark"
-                )
-                fig_donut.update_layout(
-                    paper_bgcolor="#0C1B33",
-                    margin=dict(t=45, b=20, l=12, r=12)
-                )
-                st.plotly_chart(fig_donut, use_container_width=True)
-
-            date_cols = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
-            if date_cols:
-                t_df = df.copy()
-                t_df[date_cols[0]] = pd.to_datetime(t_df[date_cols[0]], errors="coerce")
-                t_df = t_df.dropna(subset=[date_cols[0]]).sort_values(date_cols[0])
-                fig_trend = px.line(
-                    t_df,
-                    x=date_cols[0],
-                    y=y_col,
-                    markers=True,
-                    title=f"{y_col} Timeline",
-                    template="plotly_dark"
-                )
-                fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
-                fig_trend.update_layout(
-                    paper_bgcolor="#0C1B33",
-                    plot_bgcolor="#081326",
-                    margin=dict(t=45, b=20, l=12, r=12)
-                )
-                st.plotly_chart(fig_trend, use_container_width=True)
-
-        with st.expander("📋 Dataset Table Preview"):
-            st.dataframe(df, use_container_width=True, height=280)
-
-    with tab2:
-        if numeric_cols:
-            m1, m2 = st.columns(2)
-            with m1:
-                target_ml = st.selectbox("Target Metric", numeric_cols, key="ml_metric")
-            with m2:
-                forecast_days = st.slider("Forecast Window (Days)", 7, 90, 30)
-
-            date_candidates = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
-            if date_candidates:
-                date_col = st.selectbox("Date Field", date_candidates)
-                fc_df = forecast_metric(df, date_col, target_ml, forecast_days)
-                if fc_df is not None:
-                    fig_fc = px.line(
-                        fc_df,
-                        x=date_col,
-                        y=target_ml,
-                        color="Type",
-                        title=f"{forecast_days}-Day Forecast: {target_ml}",
-                        template="plotly_dark"
-                    )
-                    fig_fc.update_layout(
-                        paper_bgcolor="#0C1B33",
-                        plot_bgcolor="#081326",
-                        margin=dict(t=45, b=20, l=12, r=12)
-                    )
-                    st.plotly_chart(fig_fc, use_container_width=True)
-
-            anomalies = detect_anomalies(df, target_ml)
-            st.markdown(f"#### 🚨 Outlier & Anomaly Log ({len(anomalies)} detected)")
-            if not anomalies.empty:
-                st.dataframe(anomalies, use_container_width=True)
-            else:
-                st.success("No statistical anomalies (|Z| > 2.5) found in this metric.")
-
-    with tab3:
-        if numeric_cols:
-            sim_col = st.selectbox("Simulated Metric", numeric_cols, key="sim_col")
-            pct_change = st.slider("Scenario Adjustment (%)", -50, 150, 20)
-            base_total = float(df[sim_col].sum())
-            new_total = base_total * (1 + pct_change / 100.0)
-            diff_val = new_total - base_total
-
-            s1, s2, s3 = st.columns(3)
-            s1.metric("Current Baseline", f"{base_total:,.0f}")
-            s2.metric("Simulated Total", f"{new_total:,.0f}", delta=f"{pct_change:+}%")
-            s3.metric("Delta Impact", f"{diff_val:+,.0f}")
-
-            sim_df = pd.DataFrame({
-                "Scenario": ["Current Baseline", "Simulated Target"],
-                "Value": [base_total, new_total]
-            })
-            fig_sim = px.bar(
-                sim_df,
-                x="Scenario",
-                y="Value",
-                color="Scenario",
-                text_auto=".2s",
-                title=f"Scenario Comparison: {sim_col}",
-                template="plotly_dark"
-            )
-            fig_sim.update_layout(
-                paper_bgcolor="#0C1B33",
-                plot_bgcolor="#081326",
-                margin=dict(t=45, b=20, l=12, r=12),
-                showlegend=False
-            )
-            st.plotly_chart(fig_sim, use_container_width=True)
-
-    with tab4:
-        if "ai_summary" not in st.session_state:
-            st.session_state["ai_summary"] = "Click **Generate Executive Brief** to produce structured insights from your active dataset."
-
-        b1, b2 = st.columns([1.4, 1.6])
-        with b1:
-            if st.button("✨ Generate Executive Brief", use_container_width=True):
-                if not api_key:
-                    st.error("Please add your Gemini API Key in the sidebar.")
-                else:
-                    prompt = (
-                        "You are an executive business analyst. Review the dataset metrics below and provide:\n"
-                        "1) 4 concise, high-impact findings citing exact numbers\n"
-                        "2) 3 practical next steps for leadership\n\n"
-                        f"Columns: {list(df.columns)}\n"
-                        f"Summary Statistics:\n{df.describe().to_string()}"
-                    )
-                    with st.spinner("Synthesizing executive brief..."):
-                        st.session_state["ai_summary"] = ask_gemini(api_key, prompt)
-
-        with b2:
-            pdf_bytes = create_pdf_report(kpi_dict, st.session_state["ai_summary"])
-            st.download_button(
-                "📥 Download Executive PDF",
-                data=pdf_bytes,
-                file_name="InsightIQ_Executive_Brief.pdf",
-                mime="application/pdf",
-                use_container_width=True
-            )
-
-        st.markdown("---")
-        st.markdown(st.session_state["ai_summary"])
-
-    with tab5:
-        query = st.text_input("Ask a question about the current dataset", placeholder="e.g., Compare average cost and profit across categories")
-        if query:
-            if not api_key:
-                st.error("Please add your Gemini API Key in the sidebar.")
-            else:
-                chat_prompt = (
-                    f"Columns: {list(df.columns)}\n"
-                    f"Sample Rows:\n{df.head(15).to_string()}\n"
-                    f"Summary Stats:\n{df.describe().to_string()}\n"
-                    f"Question: {query}\n"
-                    "Respond clearly and concisely using exact figures from the dataset."
-                )
-                with st.spinner("Analyzing dataset..."):
-                    st.markdown(ask_gemini(api_key, chat_prompt))
-else:
-    st.info("👈 Upload a **CSV / Excel** file in the sidebar or click **Load Sample Business Data** to begin.")
+            s_
