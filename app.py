@@ -19,218 +19,154 @@ st.set_page_config(
 
 
 @st.cache_data(show_spinner=False)
-def build_business_analytics_gif(theme_name: str) -> bytes:
-    """Generates a business & analytics themed animated GIF (candles, growth arrows, KPI waves, market nodes)."""
-    width, height = 560, 315
-    num_frames = 18
+def generate_business_gif(gif_style: str) -> bytes:
+    """Generates a smooth business & analytics themed animated GIF in memory."""
+    w, h = 520, 290
+    frames_count = 16
     frames = []
 
-    if theme_name == "Business Growth & Candles":
-        bull_col, bear_col, line_col, accent_col = (52, 211, 153), (244, 114, 182), (56, 189, 248), (251, 191, 36)
-    elif theme_name == "Financial KPI & Market Flow":
-        bull_col, bear_col, line_col, accent_col = (56, 189, 248), (168, 85, 247), (52, 211, 153), (244, 114, 182)
+    if gif_style == "Revenue Growth & Arrows":
+        c_primary, c_secondary, c_accent = (56, 189, 248), (52, 211, 153), (244, 114, 182)
+    elif gif_style == "Market Trends & Pulses":
+        c_primary, c_secondary, c_accent = (129, 140, 248), (56, 189, 248), (251, 191, 36)
     else:
-        bull_col, bear_col, line_col, accent_col = (45, 212, 191), (251, 146, 60), (129, 140, 248), (56, 189, 248)
+        c_primary, c_secondary, c_accent = (45, 212, 191), (244, 114, 182), (96, 165, 250)
 
-    rng = np.random.default_rng(77)
-    candle_count = 15
-    base_prices = np.cumsum(rng.normal(2.2, 6.5, size=candle_count)) + 120
+    rng = np.random.default_rng(42)
+    pts_base = np.linspace(40, w - 40, 11)
+    bar_heights = rng.uniform(0.3, 0.85, size=10)
 
-    kpi_nodes = [
-        (float(rng.uniform(45, width - 45)), float(rng.uniform(35, height * 0.52)), float(rng.uniform(-3.0, 3.0)))
-        for _ in range(14)
-    ]
-
-    for f in range(num_frames):
-        phase = (f / num_frames) * 2 * np.pi
-        img = Image.new("RGB", (width, height), (6, 17, 36))
+    for idx in range(frames_count):
+        phase = (idx / frames_count) * 2 * np.pi
+        img = Image.new("RGB", (w, h), (7, 18, 38))
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # Subtle analytics grid lines
-        for gx in range(0, width, 56):
-            draw.line([(gx, 0), (gx, height)], fill=(125, 211, 252, 28), width=1)
-        for gy in range(0, height, 45):
-            draw.line([(0, gy), (width, gy)], fill=(125, 211, 252, 24), width=1)
+        # Soft ambient glow
+        gx = int(w * (0.28 + 0.12 * np.sin(phase)))
+        gy = int(h * (0.40 + 0.10 * np.cos(phase)))
+        draw.ellipse([gx - 110, gy - 110, gx + 110, gy + 110], fill=(*c_primary, 48))
 
-        # Business Candlestick & Bar Chart Structures in background
-        slot_w = (width - 60) / candle_count
-        for i in range(candle_count):
-            cx = int(30 + i * slot_w + slot_w * 0.5)
-            osc = np.sin(phase + i * 0.55) * 14
-            open_y = int(height * 0.78 - ((base_prices[i] - 90) * 1.1) - osc)
-            close_y = int(open_y - (14 + 18 * np.sin(phase * 1.5 + i * 0.7)))
-            wick_top = min(open_y, close_y) - int(8 + 6 * abs(np.cos(phase + i)))
-            wick_bot = max(open_y, close_y) + int(8 + 6 * abs(np.sin(phase + i)))
+        # Animated business KPI bars
+        bw = 26
+        gap = 18
+        start_x = (w - (10 * (bw + gap))) // 2
+        for b in range(10):
+            factor = 0.45 + 0.55 * (0.5 + 0.5 * np.sin(phase + b * 0.6))
+            bh = int(bar_heights[b] * factor * 120)
+            bx = start_x + b * (bw + gap)
+            by = h - 32 - bh
+            col = c_secondary if b % 2 == 0 else c_primary
+            draw.rounded_rectangle([bx, by, bx + bw, h - 32], radius=6, fill=(*col, 130))
 
-            is_bull = close_y <= open_y
-            col = bull_col if is_bull else bear_col
+        # Smooth rising analytics trend curve
+        line_coords = []
+        for i, px in enumerate(pts_base):
+            py = (h * 0.55) - (i * 6.5) + np.sin(phase + i * 0.65) * 18
+            line_coords.append((int(px), int(py)))
+        if len(line_coords) > 1:
+            draw.line(line_coords, fill=(*c_accent, 210), width=3)
+            last_x, last_y = line_coords[-1]
+            draw.ellipse([last_x - 5, last_y - 5, last_x + 5, last_y + 5], fill=(*c_secondary, 240))
 
-            draw.line([(cx, wick_top), (cx, wick_bot)], fill=(*col, 150), width=2)
-            half_w = max(5, int(slot_w * 0.28))
-            y0, y1 = min(open_y, close_y), max(open_y, close_y)
-            if y1 - y0 < 5:
-                y1 = y0 + 5
-            draw.rounded_rectangle([cx - half_w, y0, cx + half_w, y1], radius=3, fill=(*col, 155))
-
-        # Upward Business Forecast Curve
-        curve_pts = []
-        for x in range(20, width - 20, 14):
-            prog = (x - 20) / max(1, (width - 40))
-            trend_y = (height * 0.62) - (prog * 95) + np.sin(x * 0.02 + phase) * 18
-            curve_pts.append((x, int(trend_y)))
-        if len(curve_pts) > 1:
-            draw.line(curve_pts, fill=(*line_col, 215), width=3)
-            end_x, end_y = curve_pts[-1]
-            # Upward growth arrow head at end of forecast line
-            draw.polygon(
-                [(end_x + 8, end_y - 6), (end_x - 6, end_y - 10), (end_x - 2, end_y + 5)],
-                fill=(*accent_col, 235)
-            )
-
-        # Animated KPI / Revenue Metric Floating Cards (abstract mini blocks)
-        for k_idx, (kx, ky, kvx) in enumerate(kpi_nodes):
-            px = int((kx + kvx * f * 1.4) % (width - 54))
-            py = int(ky + np.sin(phase + k_idx) * 6)
-            box_col = bull_col if k_idx % 2 == 0 else line_col
-            draw.rounded_rectangle([px, py, px + 44, py + 14], radius=4, fill=(10, 28, 56, 175), outline=(*box_col, 160), width=1)
-            draw.line([(px + 6, py + 9), (px + 20, py + 5), (px + 38, py + 8)], fill=(*box_col, 220), width=2)
-
-        img = img.filter(ImageFilter.GaussianBlur(radius=0.6))
+        img = img.filter(ImageFilter.GaussianBlur(radius=0.7))
         frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=128))
 
-    buf = io.BytesIO()
+    out = io.BytesIO()
     frames[0].save(
-        buf,
+        out,
         format="GIF",
         save_all=True,
         append_images=frames[1:],
-        duration=85,
+        duration=90,
         loop=0,
         optimize=False,
     )
-    return buf.getvalue()
+    return out.getvalue()
 
 
-def apply_business_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str, strength: float):
-    s = max(0.25, min(1.0, float(strength)))
-    gif_bytes = build_business_analytics_gif(gif_theme)
+def inject_theme_and_motion(motion_enabled: bool, gif_style: str, custom_gif: str, gif_opacity: float):
+    gif_bytes = generate_business_gif(gif_style)
     gif_b64 = base64.b64encode(gif_bytes).decode("ascii")
-    active_gif_src = custom_url.strip() if custom_url.strip() else f"data:image/gif;base64,{gif_b64}"
+    gif_src = custom_gif.strip() if custom_gif.strip() else f"data:image/gif;base64,{gif_b64}"
+    op = max(0.10, min(0.65, float(gif_opacity)))
+
+    anim_css = """
+    @keyframes softAurora {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    """ if motion_enabled else ""
+
+    bg_layer_css = f"""
+    .stApp::before {{
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("{gif_src}");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        opacity: {op};
+        z-index: 0;
+        pointer-events: none;
+    }}
+    .stApp::after {{
+        content: "";
+        position: fixed;
+        inset: 0;
+        background:
+            radial-gradient(circle at 15% 18%, rgba(56, 189, 248, 0.16), transparent 42%),
+            radial-gradient(circle at 85% 25%, rgba(244, 114, 182, 0.14), transparent 45%),
+            linear-gradient(180deg, rgba(6, 15, 32, 0.78) 0%, rgba(4, 11, 24, 0.88) 100%);
+        background-size: 150% 150%;
+        {"animation: softAurora 16s ease-in-out infinite;" if motion_enabled else ""}
+        z-index: 0;
+        pointer-events: none;
+    }}
+    """ if motion_enabled else """
+    .stApp::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(180deg, #071326 0%, #040b18 100%);
+        z-index: 0;
+        pointer-events: none;
+    }
+    """
 
     st.markdown(
         f"""
         <style>
-        @keyframes bizPulse {{
-            0%, 100% {{ opacity: {0.35 * s}; transform: scaleY(1); }}
-            50% {{ opacity: {0.80 * s}; transform: scaleY(1.08); }}
-        }}
-        @keyframes bizSweep {{
-            0% {{ background-position: 0% 0%, 100% 100%; }}
-            50% {{ background-position: 100% 50%, 0% 0%; }}
-            100% {{ background-position: 0% 0%, 100% 100%; }}
-        }}
-        @keyframes bizVibrate {{
-            0%, 100% {{ transform: translate(0px, 0px); }}
-            25% {{ transform: translate(1.1px, -0.9px); }}
-            50% {{ transform: translate(-1.1px, 0.9px); }}
-            75% {{ transform: translate(0.9px, 1.1px); }}
-        }}
-
-        [data-testid="stAppViewContainer"],
-        .stApp,
-        [data-testid="stHeader"],
-        section.main {{
+        {anim_css}
+        [data-testid="stAppViewContainer"], .stApp, [data-testid="stHeader"], section.main {{
             background-color: #050c1a !important;
         }}
-
-        /* Business analytics motion lines & glowing market gradients */
-        .insightiq-biz-layer {{
-            position: fixed;
-            inset: 0;
-            z-index: 1;
-            pointer-events: none;
-            overflow: hidden;
-            background:
-                radial-gradient(circle at 18% 22%, rgba(52, 211, 153, {0.20 * s}), transparent 38%),
-                radial-gradient(circle at 82% 28%, rgba(56, 189, 248, {0.24 * s}), transparent 40%),
-                radial-gradient(circle at 52% 80%, rgba(244, 114, 182, {0.18 * s}), transparent 42%),
-                repeating-linear-gradient(
-                    90deg,
-                    rgba(56, 189, 248, {0.07 * s}) 0px,
-                    rgba(56, 189, 248, {0.07 * s}) 1px,
-                    transparent 1px,
-                    transparent 72px
-                );
-            background-size: 160% 160%, 160% 160%, 160% 160%, 144px 100%;
-            animation: bizSweep 15s ease-in-out infinite, bizVibrate 0.35s linear infinite;
-        }}
-
-        /* Animated business chart-column structures & trend lines */
-        .biz-chart-frame {{
-            position: fixed;
-            border: 1px solid rgba(56, 189, 248, {0.26 * s});
-            background: rgba(8, 22, 46, {0.18 * s});
-            border-radius: 16px;
-            pointer-events: none;
-            z-index: 1;
-            animation: bizVibrate 0.42s ease-in-out infinite;
-        }}
-        .biz-frame-right {{
-            width: 280px;
-            height: 190px;
-            top: 16%;
-            right: 4%;
-        }}
-        .biz-frame-left {{
-            width: 240px;
-            height: 165px;
-            bottom: 10%;
-            left: 22%;
-            border-color: rgba(52, 211, 153, {0.26 * s});
-        }}
-        .biz-trend-line {{
-            position: fixed;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, rgba(52, 211, 153, {0.55 * s}), rgba(56, 189, 248, {0.55 * s}), transparent);
-            pointer-events: none;
-            z-index: 1;
-            animation: bizPulse 3.4s ease-in-out infinite, bizVibrate 0.28s linear infinite;
-        }}
-        .biz-line-1 {{ top: 28%; }}
-        .biz-line-2 {{ top: 68%; animation-delay: 1.4s; }}
-
-        /* Keep foreground content crisp, highlighted & above background motion */
-        [data-testid="stAppViewContainer"] > .main,
-        [data-testid="stSidebar"],
-        [data-testid="stHeader"] {{
+        {bg_layer_css}
+        [data-testid="stAppViewContainer"] > .main, [data-testid="stSidebar"], [data-testid="stHeader"] {{
             position: relative;
-            z-index: 5 !important;
+            z-index: 2 !important;
         }}
-
         [data-testid="stSidebar"] {{
-            background: rgba(6, 15, 32, 0.88) !important;
-            backdrop-filter: blur(14px);
-            border-right: 1px solid rgba(125, 211, 252, 0.28);
-        }}
-
-        .hero-box {{
-            background: linear-gradient(125deg, rgba(14, 38, 76, 0.86) 0%, rgba(22, 58, 110, 0.80) 55%, rgba(9, 22, 46, 0.90) 100%);
+            background: rgba(7, 17, 36, 0.88) !important;
             backdrop-filter: blur(12px);
-            border: 1.5px solid rgba(125, 211, 252, 0.52);
-            border-radius: 22px;
+            border-right: 1px solid rgba(125, 211, 252, 0.18);
+        }}
+        .hero-box {{
+            background: linear-gradient(125deg, rgba(16, 40, 78, 0.86) 0%, rgba(22, 58, 108, 0.82) 55%, rgba(10, 24, 48, 0.90) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(110, 231, 249, 0.28);
+            border-radius: 20px;
             padding: 20px 24px;
             margin-bottom: 16px;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.14);
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.40);
         }}
-
         .sticker-pill {{
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: rgba(56, 189, 248, 0.18);
-            border: 1px solid rgba(56, 189, 248, 0.46);
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.36);
             color: #7DD3FC;
             padding: 4px 12px;
             border-radius: 999px;
@@ -240,21 +176,20 @@ def apply_business_motion_backdrop(motion_mode: str, gif_theme: str, custom_url:
             margin-bottom: 6px;
         }}
         .sticker-pink {{
-            background: rgba(244, 114, 182, 0.18);
-            border-color: rgba(244, 114, 182, 0.48);
+            background: rgba(244, 114, 182, 0.14);
+            border-color: rgba(244, 114, 182, 0.38);
             color: #F9A8D4;
         }}
         .sticker-green {{
-            background: rgba(52, 211, 153, 0.18);
-            border-color: rgba(52, 211, 153, 0.48);
+            background: rgba(52, 211, 153, 0.14);
+            border-color: rgba(52, 211, 153, 0.38);
             color: #6EE7B7;
         }}
         .sticker-amber {{
-            background: rgba(251, 191, 36, 0.18);
-            border-color: rgba(251, 191, 36, 0.48);
+            background: rgba(251, 191, 36, 0.14);
+            border-color: rgba(251, 191, 36, 0.38);
             color: #FCD34D;
         }}
-
         .hero-title {{
             font-size: 29px;
             font-weight: 800;
@@ -264,46 +199,36 @@ def apply_business_motion_backdrop(motion_mode: str, gif_theme: str, custom_url:
         }}
         .hero-sub {{
             font-size: 13.8px;
-            color: #DCEAFB;
+            color: #BFD3EE;
             margin: 0;
         }}
-
         div[data-testid="metric-container"] {{
-            background: linear-gradient(160deg, rgba(13, 33, 64, 0.88), rgba(8, 20, 40, 0.92));
-            backdrop-filter: blur(12px);
-            border: 1.5px solid rgba(125, 211, 252, 0.38);
+            background: rgba(12, 29, 56, 0.84);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(125, 211, 252, 0.20);
             border-radius: 16px;
             padding: 15px 18px;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), 0 0 14px rgba(56, 189, 248, 0.08);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.30);
             transition: transform 0.2s ease, border-color 0.2s ease;
         }}
         div[data-testid="metric-container"]:hover {{
             transform: translateY(-3px);
             border-color: #38BDF8;
         }}
-
         .stButton > button, .stDownloadButton > button {{
             border-radius: 12px;
             font-weight: 600;
-            background: rgba(14, 36, 72, 0.88);
-            color: #FFFFFF;
-            border: 1px solid rgba(56, 189, 248, 0.45);
+            border: 1px solid rgba(56, 189, 248, 0.35);
         }}
         .stButton > button:hover, .stDownloadButton > button:hover {{
             border-color: #38BDF8;
-            box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
         }}
         </style>
-
-        <div class="insightiq-biz-layer"></div>
-        <div class="biz-chart-frame biz-frame-right"></div>
-        <div class="biz-chart-frame biz-frame-left"></div>
-        <div class="biz-trend-line biz-line-1"></div>
-        <div class="biz-trend-line biz-line-2"></div>
         """,
         unsafe_allow_html=True,
     )
-    return gif_bytes, active_gif_src
+    return gif_bytes
 
 
 def ask_gemini(key, prompt_text):
@@ -383,7 +308,7 @@ def render_mermaid_diagram(mermaid_code, height=430):
         body {{
           margin: 0;
           padding: 16px;
-          background: rgba(8, 20, 38, 0.90);
+          background: #081426;
           color: #EAF2FF;
           font-family: sans-serif;
           display: flex;
@@ -410,21 +335,14 @@ def render_mermaid_diagram(mermaid_code, height=430):
 
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
-    motion_mode = st.selectbox(
-        "🎞️ Business Motion Mode",
-        ["Business Analytics + GIF", "Market Candles Focus", "Subtle Executive Mode"],
-        index=0
-    )
-    gif_theme = st.selectbox(
+    motion_enabled = st.toggle("🎞️ Background Motion & GIF", value=True)
+    gif_style = st.selectbox(
         "📊 Business GIF Theme",
-        ["Business Growth & Candles", "Financial KPI & Market Flow", "Revenue & Forecast Stream"],
+        ["Revenue Growth & Arrows", "Market Trends & Pulses", "Analytics Stream"],
         index=0
     )
-    custom_url = st.text_input(
-        "Custom Business GIF URL (Optional)",
-        placeholder="Paste GIF link or leave blank"
-    )
-    strength = st.slider("🌟 Motion & Glow Intensity", 0.3, 1.0, 0.75, step=0.05)
+    custom_gif = st.text_input("Custom Business GIF URL (Optional)", placeholder="Paste GIF URL...")
+    gif_opacity = st.slider("🌟 GIF Softness", 0.10, 0.65, 0.28, step=0.05)
 
     secret_key = ""
     try:
@@ -441,33 +359,25 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("##### 💖 Studio Stickers")
-    st.caption("📈 Business GIF • 🕯️ Candles • 📊 Smart BI • 🧠 AI")
+    st.caption("📈 Business GIF • ✨ Smooth Motion • 🧠 AI Diagrams • 📄 PDF")
 
-gif_bytes, active_gif_src = apply_business_motion_backdrop(motion_mode, gif_theme, custom_url, strength)
+gif_bytes = inject_theme_and_motion(motion_enabled, gif_style, custom_gif, gif_opacity)
 
-h_left, h_right = st.columns([4.0, 1.6])
-with h_left:
-    st.markdown(
-        """
-        <div class="hero-box">
-            <div>
-                <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
-                <span class="sticker-pill sticker-pink">💖 BUSINESS & ANALYTICS MOTION</span>
-                <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
-                <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
-            </div>
-            <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-            <div class="hero-sub">Business growth candles, KPI trend lines, and analytics motion behind crisp BI cards.</div>
+st.markdown(
+    """
+    <div class="hero-box">
+        <div>
+            <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
+            <span class="sticker-pill sticker-pink">💖 BUSINESS GIF MOTION</span>
+            <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
+            <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with h_right:
-    st.markdown("**📊 Live Business GIF**")
-    if custom_url.strip():
-        st.image(custom_url.strip(), use_container_width=True)
-    else:
-        st.image(gif_bytes, use_container_width=True)
+        <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
+        <div class="hero-sub">Clean BI dashboard with soft business-themed animated GIFs & smooth motion behind your cards.</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 @st.cache_data
@@ -502,7 +412,6 @@ if "df" in st.session_state:
     filtered_df = base_df.copy()
     with st.sidebar:
         if cat_all:
-            st.markdown("---")
             st.markdown("### 🎯 Segment Filters")
             filter_col = st.selectbox("Filter Dimension", ["None"] + cat_all)
             if filter_col != "None":
@@ -594,7 +503,7 @@ if "df" in st.session_state:
             c1, c2 = st.columns(2)
             with c1:
                 fig_bar = px.bar(
-                    grouped.head(25),
+                    grouped,
                     x=x_col,
                     y=y_col,
                     color=x_col,
@@ -603,47 +512,27 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.88)",
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
                 st.plotly_chart(fig_bar, use_container_width=True)
 
             with c2:
-                if len(grouped) <= 10:
-                    fig_share = px.pie(
-                        grouped,
-                        names=x_col,
-                        values=y_col,
-                        hole=0.52,
-                        title=f"{y_col} Share Breakdown",
-                        template="plotly_dark"
-                    )
-                    fig_share.update_layout(
-                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                        margin=dict(t=45, b=20, l=12, r=12)
-                    )
-                else:
-                    top10 = grouped.head(10).copy()
-                    top10[x_col] = top10[x_col].astype(str)
-                    fig_share = px.bar(
-                        top10,
-                        x=y_col,
-                        y=x_col,
-                        orientation="h",
-                        text_auto=".2s",
-                        title=f"Top 10 {x_col} by {y_col}",
-                        template="plotly_dark"
-                    )
-                    fig_share.update_layout(
-                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                        plot_bgcolor="rgba(6, 16, 34, 0.88)",
-                        margin=dict(t=45, b=20, l=12, r=12),
-                        showlegend=False,
-                        yaxis=dict(autorange="reversed")
-                    )
-                st.plotly_chart(fig_share, use_container_width=True)
+                fig_donut = px.pie(
+                    grouped,
+                    names=x_col,
+                    values=y_col,
+                    hole=0.52,
+                    title=f"{y_col} Share Breakdown",
+                    template="plotly_dark"
+                )
+                fig_donut.update_layout(
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    margin=dict(t=45, b=20, l=12, r=12)
+                )
+                st.plotly_chart(fig_donut, use_container_width=True)
 
             date_cols = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
             if date_cols:
@@ -660,8 +549,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.88)",
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -691,8 +580,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                        plot_bgcolor="rgba(6, 16, 34, 0.88)",
+                        paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                        plot_bgcolor="rgba(8, 19, 38, 0.85)",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -731,8 +620,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="rgba(10, 26, 52, 0.88)",
-                plot_bgcolor="rgba(6, 16, 34, 0.88)",
+                paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                plot_bgcolor="rgba(8, 19, 38, 0.85)",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
