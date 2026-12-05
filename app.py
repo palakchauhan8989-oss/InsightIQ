@@ -14,83 +14,144 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Animated GIFs & Stickers (reliable public assets with safe fallbacks)
-HERO_GIF_URL = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/3o7abB06u9bNzA8luU/giphy.gif"
-STICKER_PULSE = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/l0HlBO7eyXzSZkJri/giphy.gif"
+# Project-related GIFs & looping ambient video URLs (with graceful fallbacks)
+DATA_GIF_1 = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/3o7abB06u9bNzA8luU/giphy.gif"
+DATA_GIF_2 = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/l0HlBO7eyXzSZkJri/giphy.gif"
+AMBIENT_VIDEO_URL = "https://assets.mixkit.co/videos/preview/mixkit-digital-animation-of-futuristic-lines-99782-large.mp4"
 
-st.markdown("""
-    <style>
-    .stApp {
-        background: radial-gradient(circle at 15% 10%, #132C52 0%, #071222 50%, #040A14 100%);
-        color: #EAF2FF;
-    }
-    .hero-box {
-        background: linear-gradient(125deg, rgba(15, 37, 72, 0.94) 0%, rgba(19, 51, 96, 0.92) 55%, rgba(9, 22, 44, 0.96) 100%);
-        border: 1px solid rgba(56, 189, 248, 0.32);
-        border-radius: 18px;
-        padding: 20px 24px;
-        margin-bottom: 18px;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
-    }
-    .sticker-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: rgba(56, 189, 248, 0.14);
-        border: 1px solid rgba(56, 189, 248, 0.38);
-        color: #7DD3FC;
-        padding: 4px 12px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        margin-right: 8px;
-        margin-bottom: 8px;
-    }
-    .sticker-green {
-        background: rgba(16, 185, 129, 0.14);
-        border-color: rgba(16, 185, 129, 0.4);
-        color: #6EE7B7;
-    }
-    .sticker-amber {
-        background: rgba(245, 158, 11, 0.14);
-        border-color: rgba(245, 158, 11, 0.4);
-        color: #FCD34D;
-    }
-    .hero-title {
-        font-size: 30px;
-        font-weight: 800;
-        color: #FFFFFF;
-        margin: 4px 0 6px 0;
-        letter-spacing: -0.3px;
-    }
-    .hero-sub {
-        font-size: 14px;
-        color: #B4C8E6;
-        margin: 0;
-    }
-    div[data-testid="metric-container"] {
-        background: linear-gradient(160deg, rgba(14, 33, 62, 0.92), rgba(9, 21, 41, 0.95));
-        border: 1px solid rgba(125, 211, 252, 0.2);
-        border-radius: 15px;
-        padding: 15px 18px;
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    div[data-testid="metric-container"]:hover {
-        transform: translateY(-3px);
-        border-color: #38BDF8;
-    }
-    .stButton > button, .stDownloadButton > button {
-        border-radius: 11px;
-        font-weight: 600;
-        border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-    .stButton > button:hover, .stDownloadButton > button:hover {
-        border-color: #38BDF8;
-        box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
-    }
-    </style>
-""", unsafe_allow_html=True)
+
+def inject_ambient_styles(bg_mode: str):
+    video_bg_html = ""
+    gif_bg_html = ""
+
+    if bg_mode == "Looping Video":
+        video_bg_html = f"""
+        <video autoplay loop muted playsinline class="ambient-bg-video">
+            <source src="{AMBIENT_VIDEO_URL}" type="video/mp4">
+        </video>
+        """
+    elif bg_mode == "Animated GIF":
+        gif_bg_html = f"""
+        <img src="{DATA_GIF_1}" alt="Ambient analytics motion" class="ambient-bg-gif" />
+        """
+
+    st.markdown(
+        f"""
+        {video_bg_html}
+        {gif_bg_html}
+        <div class="ambient-bg-overlay"></div>
+        <style>
+        .stApp {{
+            background: transparent;
+            color: #EEF5FF;
+        }}
+        .ambient-bg-video, .ambient-bg-gif {{
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            z-index: -3;
+            opacity: 0.16;
+            filter: blur(1.5px) saturate(1.2);
+            pointer-events: none;
+        }}
+        .ambient-bg-overlay {{
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            background: radial-gradient(circle at 18% 12%, rgba(20, 49, 92, 0.78) 0%, rgba(7, 18, 36, 0.90) 58%, rgba(4, 10, 20, 0.96) 100%);
+            pointer-events: none;
+        }}
+        .hero-box {{
+            background: linear-gradient(125deg, rgba(16, 40, 78, 0.86) 0%, rgba(22, 58, 108, 0.82) 55%, rgba(10, 24, 48, 0.90) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(110, 231, 249, 0.28);
+            border-radius: 20px;
+            padding: 20px 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+        }}
+        .motion-strip {{
+            background: linear-gradient(90deg, rgba(13, 32, 62, 0.84), rgba(18, 46, 86, 0.82), rgba(13, 32, 62, 0.84));
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(125, 211, 252, 0.2);
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+        }}
+        .sticker-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.36);
+            color: #7DD3FC;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-right: 8px;
+            margin-bottom: 6px;
+        }}
+        .sticker-pink {{
+            background: rgba(244, 114, 182, 0.14);
+            border-color: rgba(244, 114, 182, 0.38);
+            color: #F9A8D4;
+        }}
+        .sticker-green {{
+            background: rgba(52, 211, 153, 0.14);
+            border-color: rgba(52, 211, 153, 0.38);
+            color: #6EE7B7;
+        }}
+        .sticker-amber {{
+            background: rgba(251, 191, 36, 0.14);
+            border-color: rgba(251, 191, 36, 0.38);
+            color: #FCD34D;
+        }}
+        .hero-title {{
+            font-size: 29px;
+            font-weight: 800;
+            color: #FFFFFF;
+            margin: 4px 0 6px 0;
+            letter-spacing: -0.3px;
+        }}
+        .hero-sub {{
+            font-size: 13.8px;
+            color: #BFD3EE;
+            margin: 0;
+        }}
+        div[data-testid="metric-container"] {{
+            background: rgba(12, 29, 56, 0.84);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(125, 211, 252, 0.2);
+            border-radius: 16px;
+            padding: 15px 18px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }}
+        div[data-testid="metric-container"]:hover {{
+            transform: translateY(-3px);
+            border-color: #38BDF8;
+        }}
+        .stButton > button, .stDownloadButton > button {{
+            border-radius: 12px;
+            font-weight: 600;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }}
+        .stButton > button:hover, .stDownloadButton > button:hover {{
+            border-color: #38BDF8;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def ask_gemini(key, prompt_text):
@@ -195,30 +256,13 @@ def render_mermaid_diagram(mermaid_code, height=430):
     components.html(html, height=height, scrolling=True)
 
 
-# Top Animated Hero Banner
-h_col1, h_col2 = st.columns([4.5, 1.2])
-with h_col1:
-    st.markdown("""
-        <div class="hero-box">
-            <div>
-                <span class="sticker-pill">✨ AI BI STUDIO v2.0</span>
-                <span class="sticker-pill sticker-green">📈 LIVE FORECASTING</span>
-                <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
-            </div>
-            <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-            <div class="hero-sub">Dynamic data cleaning, interactive charts, predictive ML models, what-if simulations, and AI-generated visual diagrams.</div>
-        </div>
-    """, unsafe_allow_html=True)
-
-with h_col2:
-    st.markdown("##### 🎞️ Live Engine")
-    try:
-        st.image(HERO_GIF_URL, use_container_width=True)
-    except Exception:
-        st.info("⚡ AI Engine Ready")
-
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
+    bg_mode = st.selectbox(
+        "🎞️ Background Motion",
+        ["Looping Video", "Animated GIF", "Minimal Static"],
+        index=0
+    )
     secret_key = ""
     try:
         secret_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -233,8 +277,54 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
-    st.markdown("##### 🧩 Quick Stickers")
-    st.caption("🎯 Filter data • 🧹 Auto-clean • 🔮 Forecast • 🧠 Diagram")
+    st.markdown("##### 💖 Studio Stickers")
+    st.caption("✨ Smart BI • 🎞️ Motion BG • 🧠 AI Diagrams • 📄 PDF")
+
+inject_ambient_styles(bg_mode)
+
+# Top Animated Hero Banner
+h_col1, h_col2 = st.columns([4.4, 1.3])
+with h_col1:
+    st.markdown(
+        """
+        <div class="hero-box">
+            <div>
+                <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
+                <span class="sticker-pill sticker-pink">💖 INTERACTIVE MOTION</span>
+                <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
+                <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
+            </div>
+            <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
+            <div class="hero-sub">Pyara & smooth ambient motion with real-time BI charts, ML forecasting, what-if simulations, and AI-generated diagrams.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+with h_col2:
+    st.markdown("##### 🎞️ Live Data GIF")
+    try:
+        st.image(DATA_GIF_1, use_container_width=True)
+    except Exception:
+        st.info("⚡ Motion Active")
+
+# Project-Related Mini Ambient Media Strip
+st.markdown('<div class="motion-strip">', unsafe_allow_html=True)
+m_strip1, m_strip2, m_strip3 = st.columns([1.2, 2.8, 1.2])
+with m_strip1:
+    try:
+        st.image(DATA_GIF_2, use_container_width=True)
+    except Exception:
+        st.caption("📊 Analytics Loop")
+with m_strip2:
+    st.markdown("**🎬 Project Motion Reel: Automated Data Intelligence in Action**")
+    st.caption("Continuous visual flow linking raw business files → automated cleaning → trend forecasting → executive decisions.")
+with m_strip3:
+    try:
+        st.video(AMBIENT_VIDEO_URL)
+    except Exception:
+        st.caption("✨ Smooth Stream")
+st.markdown("</div>", unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -284,7 +374,6 @@ if "df" in st.session_state:
     missing_pct = (df.isnull().sum().sum() / max(df.size, 1)) * 100
     health_score = round(max(0.0, 100.0 - missing_pct), 1)
 
-    # Interactive Sticker Strip
     status_badge = "✅ HEALTHY DATASET" if health_score >= 95 else "🧹 CLEANING RECOMMENDED"
     badge_class = "sticker-green" if health_score >= 95 else "sticker-amber"
     st.markdown(
@@ -292,10 +381,10 @@ if "df" in st.session_state:
         <div style="margin-bottom: 10px;">
             <span class="sticker-pill {badge_class}">{status_badge} ({health_score}%)</span>
             <span class="sticker-pill">📊 {len(df):,} ACTIVE ROWS</span>
-            <span class="sticker-pill">🧩 {len(df.columns)} COLUMNS</span>
+            <span class="sticker-pill sticker-pink">🧩 {len(df.columns)} COLUMNS</span>
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
     h_left, h_b1, h_b2 = st.columns([4.2, 1.1, 1.2])
@@ -370,8 +459,8 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="#0C1B33",
-                    plot_bgcolor="#081326",
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
@@ -387,7 +476,7 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_donut.update_layout(
-                    paper_bgcolor="#0C1B33",
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_donut, use_container_width=True)
@@ -407,8 +496,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="#0C1B33",
-                    plot_bgcolor="#081326",
+                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -438,8 +527,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="#0C1B33",
-                        plot_bgcolor="#081326",
+                        paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                        plot_bgcolor="rgba(8, 19, 38, 0.85)",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -478,8 +567,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="#0C1B33",
-                plot_bgcolor="#081326",
+                paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                plot_bgcolor="rgba(8, 19, 38, 0.85)",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
