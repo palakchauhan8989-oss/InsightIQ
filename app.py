@@ -1,5 +1,4 @@
 import io
-import base64
 import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
@@ -20,55 +19,51 @@ st.set_page_config(
 
 @st.cache_data(show_spinner=False)
 def generate_business_gif(gif_style: str) -> bytes:
-    """Generates a smooth business & analytics themed animated GIF in memory."""
     w, h = 520, 290
     frames_count = 16
     frames = []
 
     if gif_style == "Revenue Growth & Arrows":
-        c_primary, c_secondary, c_accent = (56, 189, 248), (52, 211, 153), (244, 114, 182)
+        c1, c2, c3 = (56, 189, 248), (52, 211, 153), (244, 114, 182)
     elif gif_style == "Market Trends & Pulses":
-        c_primary, c_secondary, c_accent = (129, 140, 248), (56, 189, 248), (251, 191, 36)
+        c1, c2, c3 = (129, 140, 248), (56, 189, 248), (251, 191, 36)
     else:
-        c_primary, c_secondary, c_accent = (45, 212, 191), (244, 114, 182), (96, 165, 250)
+        c1, c2, c3 = (45, 212, 191), (244, 114, 182), (96, 165, 250)
 
     rng = np.random.default_rng(42)
-    pts_base = np.linspace(40, w - 40, 11)
-    bar_heights = rng.uniform(0.3, 0.85, size=10)
+    pts_base = np.linspace(36, w - 36, 11)
+    bar_heights = rng.uniform(0.35, 0.9, size=10)
 
     for idx in range(frames_count):
         phase = (idx / frames_count) * 2 * np.pi
-        img = Image.new("RGB", (w, h), (7, 18, 38))
+        img = Image.new("RGB", (w, h), (7, 19, 42))
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # Soft ambient glow
-        gx = int(w * (0.28 + 0.12 * np.sin(phase)))
-        gy = int(h * (0.40 + 0.10 * np.cos(phase)))
-        draw.ellipse([gx - 110, gy - 110, gx + 110, gy + 110], fill=(*c_primary, 48))
+        gx = int(w * (0.28 + 0.14 * np.sin(phase)))
+        gy = int(h * (0.38 + 0.12 * np.cos(phase)))
+        draw.ellipse([gx - 120, gy - 120, gx + 120, gy + 120], fill=(*c1, 65))
 
-        # Animated business KPI bars
         bw = 26
         gap = 18
         start_x = (w - (10 * (bw + gap))) // 2
         for b in range(10):
             factor = 0.45 + 0.55 * (0.5 + 0.5 * np.sin(phase + b * 0.6))
-            bh = int(bar_heights[b] * factor * 120)
+            bh = int(bar_heights[b] * factor * 125)
             bx = start_x + b * (bw + gap)
-            by = h - 32 - bh
-            col = c_secondary if b % 2 == 0 else c_primary
-            draw.rounded_rectangle([bx, by, bx + bw, h - 32], radius=6, fill=(*col, 130))
+            by = h - 30 - bh
+            col = c2 if b % 2 == 0 else c1
+            draw.rounded_rectangle([bx, by, bx + bw, h - 30], radius=6, fill=(*col, 165))
 
-        # Smooth rising analytics trend curve
         line_coords = []
         for i, px in enumerate(pts_base):
-            py = (h * 0.55) - (i * 6.5) + np.sin(phase + i * 0.65) * 18
+            py = (h * 0.55) - (i * 7.0) + np.sin(phase + i * 0.65) * 20
             line_coords.append((int(px), int(py)))
         if len(line_coords) > 1:
-            draw.line(line_coords, fill=(*c_accent, 210), width=3)
+            draw.line(line_coords, fill=(*c3, 235), width=3)
             last_x, last_y = line_coords[-1]
-            draw.ellipse([last_x - 5, last_y - 5, last_x + 5, last_y + 5], fill=(*c_secondary, 240))
+            draw.ellipse([last_x - 6, last_y - 6, last_x + 6, last_y + 6], fill=(*c2, 255))
 
-        img = img.filter(ImageFilter.GaussianBlur(radius=0.7))
+        img = img.filter(ImageFilter.GaussianBlur(radius=0.6))
         frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=128))
 
     out = io.BytesIO()
@@ -77,96 +72,92 @@ def generate_business_gif(gif_style: str) -> bytes:
         format="GIF",
         save_all=True,
         append_images=frames[1:],
-        duration=90,
+        duration=85,
         loop=0,
         optimize=False,
     )
     return out.getvalue()
 
 
-def inject_theme_and_motion(motion_enabled: bool, gif_style: str, custom_gif: str, gif_opacity: float):
-    gif_bytes = generate_business_gif(gif_style)
-    gif_b64 = base64.b64encode(gif_bytes).decode("ascii")
-    gif_src = custom_gif.strip() if custom_gif.strip() else f"data:image/gif;base64,{gif_b64}"
-    op = max(0.10, min(0.65, float(gif_opacity)))
-
+def inject_bright_theme_and_motion(motion_enabled: bool, gif_style: str, intensity: float):
+    s = max(0.2, min(1.0, float(intensity)))
     anim_css = """
-    @keyframes softAurora {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
+    @keyframes insightiqFlow {
+        0% { background-position: 0% 0%, 100% 100%; }
+        50% { background-position: 100% 60%, 0% 20%; }
+        100% { background-position: 0% 0%, 100% 100%; }
+    }
+    @keyframes insightiqPulseLine {
+        0%, 100% { opacity: 0.25; transform: scaleX(0.96); }
+        50% { opacity: 0.75; transform: scaleX(1.02); }
     }
     """ if motion_enabled else ""
 
-    bg_layer_css = f"""
-    .stApp::before {{
-        content: "";
+    bg_motion_html = f"""
+    <div style="
         position: fixed;
         inset: 0;
-        background-image: url("{gif_src}");
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        opacity: {op};
         z-index: 0;
         pointer-events: none;
-    }}
-    .stApp::after {{
-        content: "";
-        position: fixed;
-        inset: 0;
         background:
-            radial-gradient(circle at 15% 18%, rgba(56, 189, 248, 0.16), transparent 42%),
-            radial-gradient(circle at 85% 25%, rgba(244, 114, 182, 0.14), transparent 45%),
-            linear-gradient(180deg, rgba(6, 15, 32, 0.78) 0%, rgba(4, 11, 24, 0.88) 100%);
-        background-size: 150% 150%;
-        {"animation: softAurora 16s ease-in-out infinite;" if motion_enabled else ""}
-        z-index: 0;
-        pointer-events: none;
-    }}
-    """ if motion_enabled else """
-    .stApp::after {
-        content: "";
+            radial-gradient(circle at 18% 20%, rgba(56, 189, 248, {0.22 * s}), transparent 42%),
+            radial-gradient(circle at 82% 28%, rgba(52, 211, 153, {0.18 * s}), transparent 44%),
+            radial-gradient(circle at 52% 82%, rgba(244, 114, 182, {0.16 * s}), transparent 45%),
+            repeating-linear-gradient(
+                90deg,
+                rgba(56, 189, 248, {0.06 * s}) 0px,
+                rgba(56, 189, 248, {0.06 * s}) 1px,
+                transparent 1px,
+                transparent 72px
+            );
+        background-size: 160% 160%, 160% 160%, 160% 160%, 144px 100%;
+        animation: insightiqFlow 14s ease-in-out infinite;
+    "></div>
+    <div style="
         position: fixed;
-        inset: 0;
-        background: linear-gradient(180deg, #071326 0%, #040b18 100%);
-        z-index: 0;
-        pointer-events: none;
-    }
-    """
+        left: 0; right: 0; top: 30%; height: 2px;
+        z-index: 0; pointer-events: none;
+        background: linear-gradient(90deg, transparent, rgba(52, 211, 153, {0.45 * s}), rgba(56, 189, 248, {0.45 * s}), transparent);
+        animation: insightiqPulseLine 3.6s ease-in-out infinite;
+    "></div>
+    <div style="
+        position: fixed;
+        left: 0; right: 0; top: 70%; height: 2px;
+        z-index: 0; pointer-events: none;
+        background: linear-gradient(90deg, transparent, rgba(244, 114, 182, {0.40 * s}), rgba(56, 189, 248, {0.40 * s}), transparent);
+        animation: insightiqPulseLine 4.2s ease-in-out infinite;
+    "></div>
+    """ if motion_enabled else ""
 
     st.markdown(
         f"""
         <style>
         {anim_css}
         [data-testid="stAppViewContainer"], .stApp, [data-testid="stHeader"], section.main {{
-            background-color: #050c1a !important;
+            background-color: #061124 !important;
         }}
-        {bg_layer_css}
         [data-testid="stAppViewContainer"] > .main, [data-testid="stSidebar"], [data-testid="stHeader"] {{
             position: relative;
             z-index: 2 !important;
         }}
         [data-testid="stSidebar"] {{
-            background: rgba(7, 17, 36, 0.88) !important;
-            backdrop-filter: blur(12px);
-            border-right: 1px solid rgba(125, 211, 252, 0.18);
+            background: #071326 !important;
+            border-right: 1px solid rgba(125, 211, 252, 0.22);
         }}
         .hero-box {{
-            background: linear-gradient(125deg, rgba(16, 40, 78, 0.86) 0%, rgba(22, 58, 108, 0.82) 55%, rgba(10, 24, 48, 0.90) 100%);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(110, 231, 249, 0.28);
+            background: linear-gradient(125deg, #10284E 0%, #163A6C 55%, #0A1830 100%);
+            border: 1px solid rgba(110, 231, 249, 0.35);
             border-radius: 20px;
             padding: 20px 24px;
             margin-bottom: 16px;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.40);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
         }}
         .sticker-pill {{
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: rgba(56, 189, 248, 0.14);
-            border: 1px solid rgba(56, 189, 248, 0.36);
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.42);
             color: #7DD3FC;
             padding: 4px 12px;
             border-radius: 999px;
@@ -176,39 +167,38 @@ def inject_theme_and_motion(motion_enabled: bool, gif_style: str, custom_gif: st
             margin-bottom: 6px;
         }}
         .sticker-pink {{
-            background: rgba(244, 114, 182, 0.14);
-            border-color: rgba(244, 114, 182, 0.38);
+            background: rgba(244, 114, 182, 0.16);
+            border-color: rgba(244, 114, 182, 0.44);
             color: #F9A8D4;
         }}
         .sticker-green {{
-            background: rgba(52, 211, 153, 0.14);
-            border-color: rgba(52, 211, 153, 0.38);
+            background: rgba(52, 211, 153, 0.16);
+            border-color: rgba(52, 211, 153, 0.44);
             color: #6EE7B7;
         }}
         .sticker-amber {{
-            background: rgba(251, 191, 36, 0.14);
-            border-color: rgba(251, 191, 36, 0.38);
+            background: rgba(251, 191, 36, 0.16);
+            border-color: rgba(251, 191, 36, 0.44);
             color: #FCD34D;
         }}
         .hero-title {{
             font-size: 29px;
             font-weight: 800;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             margin: 4px 0 6px 0;
             letter-spacing: -0.3px;
         }}
         .hero-sub {{
-            font-size: 13.8px;
-            color: #BFD3EE;
+            font-size: 14px;
+            color: #D6E6FA !important;
             margin: 0;
         }}
         div[data-testid="metric-container"] {{
-            background: rgba(12, 29, 56, 0.84);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(125, 211, 252, 0.20);
+            background: #0C1D38 !important;
+            border: 1px solid rgba(125, 211, 252, 0.28);
             border-radius: 16px;
             padding: 15px 18px;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.30);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
             transition: transform 0.2s ease, border-color 0.2s ease;
         }}
         div[data-testid="metric-container"]:hover {{
@@ -218,17 +208,18 @@ def inject_theme_and_motion(motion_enabled: bool, gif_style: str, custom_gif: st
         .stButton > button, .stDownloadButton > button {{
             border-radius: 12px;
             font-weight: 600;
-            border: 1px solid rgba(56, 189, 248, 0.35);
+            border: 1px solid rgba(56, 189, 248, 0.4);
         }}
         .stButton > button:hover, .stDownloadButton > button:hover {{
             border-color: #38BDF8;
-            box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
         }}
         </style>
+        {bg_motion_html}
         """,
         unsafe_allow_html=True,
     )
-    return gif_bytes
+    return generate_business_gif(gif_style)
 
 
 def ask_gemini(key, prompt_text):
@@ -335,14 +326,14 @@ def render_mermaid_diagram(mermaid_code, height=430):
 
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
-    motion_enabled = st.toggle("🎞️ Background Motion & GIF", value=True)
+    motion_enabled = st.toggle("🎞️ Live Business Motion", value=True)
     gif_style = st.selectbox(
         "📊 Business GIF Theme",
         ["Revenue Growth & Arrows", "Market Trends & Pulses", "Analytics Stream"],
         index=0
     )
     custom_gif = st.text_input("Custom Business GIF URL (Optional)", placeholder="Paste GIF URL...")
-    gif_opacity = st.slider("🌟 GIF Softness", 0.10, 0.65, 0.28, step=0.05)
+    intensity = st.slider("🌟 Motion Glow", 0.2, 1.0, 0.85, step=0.05)
 
     secret_key = ""
     try:
@@ -359,25 +350,30 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("##### 💖 Studio Stickers")
-    st.caption("📈 Business GIF • ✨ Smooth Motion • 🧠 AI Diagrams • 📄 PDF")
+    st.caption("📈 Business GIF • ✨ Live Motion • 🧠 AI Diagrams • 📄 PDF")
 
-gif_bytes = inject_theme_and_motion(motion_enabled, gif_style, custom_gif, gif_opacity)
+gif_bytes = inject_bright_theme_and_motion(motion_enabled, gif_style, intensity)
 
-st.markdown(
-    """
-    <div class="hero-box">
-        <div>
-            <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
-            <span class="sticker-pill sticker-pink">💖 BUSINESS GIF MOTION</span>
-            <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
-            <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
+top_l, top_r = st.columns([4.1, 1.5])
+with top_l:
+    st.markdown(
+        """
+        <div class="hero-box">
+            <div>
+                <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
+                <span class="sticker-pill sticker-pink">💖 BUSINESS GIF MOTION</span>
+                <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
+                <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
+            </div>
+            <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
+            <div class="hero-sub">Crisp BI dashboard with business growth GIFs & smooth animated motion lines.</div>
         </div>
-        <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-        <div class="hero-sub">Clean BI dashboard with soft business-themed animated GIFs & smooth motion behind your cards.</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
+with top_r:
+    st.markdown("**📊 Business GIF Reel**")
+    st.image(custom_gif.strip() if custom_gif.strip() else gif_bytes, use_container_width=True)
 
 
 @st.cache_data
@@ -412,6 +408,7 @@ if "df" in st.session_state:
     filtered_df = base_df.copy()
     with st.sidebar:
         if cat_all:
+            st.markdown("---")
             st.markdown("### 🎯 Segment Filters")
             filter_col = st.selectbox("Filter Dimension", ["None"] + cat_all)
             if filter_col != "None":
@@ -512,8 +509,8 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                    paper_bgcolor="#0C1D38",
+                    plot_bgcolor="#081326",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
@@ -529,7 +526,7 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_donut.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    paper_bgcolor="#0C1D38",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_donut, use_container_width=True)
@@ -549,8 +546,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                    paper_bgcolor="#0C1D38",
+                    plot_bgcolor="#081326",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -580,8 +577,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                        plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                        paper_bgcolor="#0C1D38",
+                        plot_bgcolor="#081326",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -620,8 +617,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                paper_bgcolor="#0C1D38",
+                plot_bgcolor="#081326",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
