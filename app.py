@@ -19,74 +19,83 @@ st.set_page_config(
 
 
 @st.cache_data(show_spinner=False)
-def build_project_gif_bytes(theme_name: str) -> bytes:
-    """Generates a real multi-frame animated GIF in memory using PIL & NumPy."""
-    width, height = 480, 270
-    num_frames = 16
+def build_business_analytics_gif(theme_name: str) -> bytes:
+    """Generates a business & analytics themed animated GIF (candles, growth arrows, KPI waves, market nodes)."""
+    width, height = 560, 315
+    num_frames = 18
     frames = []
 
-    if theme_name == "Growth Stream":
-        c1, c2, c3 = (56, 189, 248), (244, 114, 182), (52, 211, 153)
-    elif theme_name == "Neural Nodes & Pulse":
-        c1, c2, c3 = (129, 140, 248), (56, 189, 248), (251, 191, 36)
+    if theme_name == "Business Growth & Candles":
+        bull_col, bear_col, line_col, accent_col = (52, 211, 153), (244, 114, 182), (56, 189, 248), (251, 191, 36)
+    elif theme_name == "Financial KPI & Market Flow":
+        bull_col, bear_col, line_col, accent_col = (56, 189, 248), (168, 85, 247), (52, 211, 153), (244, 114, 182)
     else:
-        c1, c2, c3 = (45, 212, 191), (244, 114, 182), (96, 165, 250)
+        bull_col, bear_col, line_col, accent_col = (45, 212, 191), (251, 146, 60), (129, 140, 248), (56, 189, 248)
 
-    rng = np.random.default_rng(2026)
-    nodes = [
-        (
-            float(rng.uniform(30, width - 30)),
-            float(rng.uniform(30, height - 30)),
-            float(rng.uniform(-4.0, 4.0)),
-            float(rng.uniform(-4.0, 4.0)),
-            int(rng.integers(5, 10)),
-        )
-        for _ in range(16)
+    rng = np.random.default_rng(77)
+    candle_count = 15
+    base_prices = np.cumsum(rng.normal(2.2, 6.5, size=candle_count)) + 120
+
+    kpi_nodes = [
+        (float(rng.uniform(45, width - 45)), float(rng.uniform(35, height * 0.52)), float(rng.uniform(-3.0, 3.0)))
+        for _ in range(14)
     ]
 
     for f in range(num_frames):
         phase = (f / num_frames) * 2 * np.pi
-        img = Image.new("RGB", (width, height), (7, 19, 40))
+        img = Image.new("RGB", (width, height), (6, 17, 36))
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # Animated bar structures
-        bar_count = 12
-        bar_w = 22
-        gap = 14
-        start_x = (width - (bar_count * (bar_w + gap))) // 2
-        for b in range(bar_count):
-            val = 0.25 + 0.75 * (0.5 + 0.5 * np.sin(phase + b * 0.6))
-            bh = int(val * 110)
-            bx = start_x + b * (bar_w + gap)
-            by = height - 26 - bh
-            col = c1 if b % 3 == 0 else (c2 if b % 3 == 1 else c3)
-            draw.rounded_rectangle([bx, by, bx + bar_w, height - 26], radius=5, fill=(*col, 145))
+        # Subtle analytics grid lines
+        for gx in range(0, width, 56):
+            draw.line([(gx, 0), (gx, height)], fill=(125, 211, 252, 28), width=1)
+        for gy in range(0, height, 45):
+            draw.line([(0, gy), (width, gy)], fill=(125, 211, 252, 24), width=1)
 
-        # Animated wave line
-        wave_pts = []
-        for x in range(0, width + 12, 12):
-            y = int(height * 0.35 + np.sin(x * 0.02 + phase) * 26 + np.cos(x * 0.03 - phase) * 10)
-            wave_pts.append((x, y))
-        if len(wave_pts) > 1:
-            draw.line(wave_pts, fill=(*c3, 220), width=3)
+        # Business Candlestick & Bar Chart Structures in background
+        slot_w = (width - 60) / candle_count
+        for i in range(candle_count):
+            cx = int(30 + i * slot_w + slot_w * 0.5)
+            osc = np.sin(phase + i * 0.55) * 14
+            open_y = int(height * 0.78 - ((base_prices[i] - 90) * 1.1) - osc)
+            close_y = int(open_y - (14 + 18 * np.sin(phase * 1.5 + i * 0.7)))
+            wick_top = min(open_y, close_y) - int(8 + 6 * abs(np.cos(phase + i)))
+            wick_bot = max(open_y, close_y) + int(8 + 6 * abs(np.sin(phase + i)))
 
-        # Moving connected nodes
-        curr_pts = []
-        for nx, ny, nvx, nvy, nr in nodes:
-            px = (nx + nvx * f) % width
-            py = (ny + nvy * f) % height
-            curr_pts.append((px, py, nr))
+            is_bull = close_y <= open_y
+            col = bull_col if is_bull else bear_col
 
-        for i in range(len(curr_pts)):
-            x1, y1, r1 = curr_pts[i]
-            for j in range(i + 1, len(curr_pts)):
-                x2, y2, _ = curr_pts[j]
-                if np.hypot(x1 - x2, y1 - y2) < 105:
-                    draw.line([(x1, y1), (x2, y2)], fill=(125, 211, 252, 95), width=2)
-            col = c1 if i % 2 == 0 else c2
-            draw.ellipse([x1 - r1, y1 - r1, x1 + r1, y1 + r1], fill=(*col, 230))
+            draw.line([(cx, wick_top), (cx, wick_bot)], fill=(*col, 150), width=2)
+            half_w = max(5, int(slot_w * 0.28))
+            y0, y1 = min(open_y, close_y), max(open_y, close_y)
+            if y1 - y0 < 5:
+                y1 = y0 + 5
+            draw.rounded_rectangle([cx - half_w, y0, cx + half_w, y1], radius=3, fill=(*col, 155))
 
-        img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
+        # Upward Business Forecast Curve
+        curve_pts = []
+        for x in range(20, width - 20, 14):
+            prog = (x - 20) / max(1, (width - 40))
+            trend_y = (height * 0.62) - (prog * 95) + np.sin(x * 0.02 + phase) * 18
+            curve_pts.append((x, int(trend_y)))
+        if len(curve_pts) > 1:
+            draw.line(curve_pts, fill=(*line_col, 215), width=3)
+            end_x, end_y = curve_pts[-1]
+            # Upward growth arrow head at end of forecast line
+            draw.polygon(
+                [(end_x + 8, end_y - 6), (end_x - 6, end_y - 10), (end_x - 2, end_y + 5)],
+                fill=(*accent_col, 235)
+            )
+
+        # Animated KPI / Revenue Metric Floating Cards (abstract mini blocks)
+        for k_idx, (kx, ky, kvx) in enumerate(kpi_nodes):
+            px = int((kx + kvx * f * 1.4) % (width - 54))
+            py = int(ky + np.sin(phase + k_idx) * 6)
+            box_col = bull_col if k_idx % 2 == 0 else line_col
+            draw.rounded_rectangle([px, py, px + 44, py + 14], radius=4, fill=(10, 28, 56, 175), outline=(*box_col, 160), width=1)
+            draw.line([(px + 6, py + 9), (px + 20, py + 5), (px + 38, py + 8)], fill=(*box_col, 220), width=2)
+
+        img = img.filter(ImageFilter.GaussianBlur(radius=0.6))
         frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=128))
 
     buf = io.BytesIO()
@@ -102,35 +111,29 @@ def build_project_gif_bytes(theme_name: str) -> bytes:
     return buf.getvalue()
 
 
-def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str, strength: float):
+def apply_business_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str, strength: float):
     s = max(0.25, min(1.0, float(strength)))
-    gif_bytes = build_project_gif_bytes(gif_theme)
+    gif_bytes = build_business_analytics_gif(gif_theme)
     gif_b64 = base64.b64encode(gif_bytes).decode("ascii")
-    active_url = custom_url.strip() if custom_url.strip() else f"data:image/gif;base64,{gif_b64}"
+    active_gif_src = custom_url.strip() if custom_url.strip() else f"data:image/gif;base64,{gif_b64}"
 
-    # Pure CSS animated lines, structures, scanning beams & subtle vibration (100% reliable)
     st.markdown(
         f"""
         <style>
-        @keyframes pulseGlow {{
-            0%, 100% {{ opacity: {0.35 * s}; transform: scale(1); }}
-            50% {{ opacity: {0.75 * s}; transform: scale(1.03); }}
+        @keyframes bizPulse {{
+            0%, 100% {{ opacity: {0.35 * s}; transform: scaleY(1); }}
+            50% {{ opacity: {0.80 * s}; transform: scaleY(1.08); }}
         }}
-        @keyframes lineSweep {{
-            0% {{ background-position: 0% 0%, 0% 0%, 0% 100%; }}
-            50% {{ background-position: 100% 60%, 80% 40%, 100% 0%; }}
-            100% {{ background-position: 0% 0%, 0% 0%, 0% 100%; }}
+        @keyframes bizSweep {{
+            0% {{ background-position: 0% 0%, 100% 100%; }}
+            50% {{ background-position: 100% 50%, 0% 0%; }}
+            100% {{ background-position: 0% 0%, 100% 100%; }}
         }}
-        @keyframes microVibrate {{
+        @keyframes bizVibrate {{
             0%, 100% {{ transform: translate(0px, 0px); }}
-            25% {{ transform: translate(1.2px, -1.0px); }}
-            50% {{ transform: translate(-1.2px, 1.0px); }}
-            75% {{ transform: translate(1.0px, 1.2px); }}
-        }}
-        @keyframes spinStructure {{
-            0% {{ transform: rotate(0deg) scale(1); }}
-            50% {{ transform: rotate(180deg) scale(1.06); }}
-            100% {{ transform: rotate(360deg) scale(1); }}
+            25% {{ transform: translate(1.1px, -0.9px); }}
+            50% {{ transform: translate(-1.1px, 0.9px); }}
+            75% {{ transform: translate(0.9px, 1.1px); }}
         }}
 
         [data-testid="stAppViewContainer"],
@@ -140,72 +143,63 @@ def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str
             background-color: #050c1a !important;
         }}
 
-        /* Full-screen animated lines, grid structures & motion waves */
-        .insightiq-motion-layer {{
+        /* Business analytics motion lines & glowing market gradients */
+        .insightiq-biz-layer {{
             position: fixed;
             inset: 0;
             z-index: 1;
             pointer-events: none;
             overflow: hidden;
             background:
-                radial-gradient(circle at 18% 22%, rgba(56, 189, 248, {0.26 * s}), transparent 38%),
-                radial-gradient(circle at 82% 28%, rgba(244, 114, 182, {0.24 * s}), transparent 40%),
-                radial-gradient(circle at 52% 78%, rgba(52, 211, 153, {0.20 * s}), transparent 42%),
+                radial-gradient(circle at 18% 22%, rgba(52, 211, 153, {0.20 * s}), transparent 38%),
+                radial-gradient(circle at 82% 28%, rgba(56, 189, 248, {0.24 * s}), transparent 40%),
+                radial-gradient(circle at 52% 80%, rgba(244, 114, 182, {0.18 * s}), transparent 42%),
                 repeating-linear-gradient(
                     90deg,
-                    rgba(56, 189, 248, {0.09 * s}) 0px,
-                    rgba(56, 189, 248, {0.09 * s}) 1px,
+                    rgba(56, 189, 248, {0.07 * s}) 0px,
+                    rgba(56, 189, 248, {0.07 * s}) 1px,
                     transparent 1px,
-                    transparent 64px
-                ),
-                repeating-linear-gradient(
-                    0deg,
-                    rgba(244, 114, 182, {0.07 * s}) 0px,
-                    rgba(244, 114, 182, {0.07 * s}) 1px,
-                    transparent 1px,
-                    transparent 64px
+                    transparent 72px
                 );
-            background-size: 160% 160%, 160% 160%, 160% 160%, 128px 100%, 100% 128px;
-            animation: lineSweep 14s ease-in-out infinite, microVibrate 0.35s linear infinite;
+            background-size: 160% 160%, 160% 160%, 160% 160%, 144px 100%;
+            animation: bizSweep 15s ease-in-out infinite, bizVibrate 0.35s linear infinite;
         }}
 
-        /* Animated geometric structures & vibrating nodes in background */
-        .motion-ring {{
+        /* Animated business chart-column structures & trend lines */
+        .biz-chart-frame {{
             position: fixed;
-            border-radius: 50%;
-            border: 1.5px dashed rgba(125, 211, 252, {0.32 * s});
+            border: 1px solid rgba(56, 189, 248, {0.26 * s});
+            background: rgba(8, 22, 46, {0.18 * s});
+            border-radius: 16px;
             pointer-events: none;
             z-index: 1;
-            animation: spinStructure 26s linear infinite, microVibrate 0.4s ease-in-out infinite;
+            animation: bizVibrate 0.42s ease-in-out infinite;
         }}
-        .motion-ring-1 {{
-            width: 340px;
-            height: 340px;
-            top: 14%;
-            right: 8%;
-            border-color: rgba(56, 189, 248, {0.34 * s});
+        .biz-frame-right {{
+            width: 280px;
+            height: 190px;
+            top: 16%;
+            right: 4%;
         }}
-        .motion-ring-2 {{
+        .biz-frame-left {{
             width: 240px;
-            height: 240px;
-            bottom: 12%;
+            height: 165px;
+            bottom: 10%;
             left: 22%;
-            border-color: rgba(244, 114, 182, {0.32 * s});
-            animation-direction: reverse;
+            border-color: rgba(52, 211, 153, {0.26 * s});
         }}
-        .motion-bar-beam {{
+        .biz-trend-line {{
             position: fixed;
             left: 0;
             right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, {0.55 * s}), rgba(244, 114, 182, {0.55 * s}), transparent);
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(52, 211, 153, {0.55 * s}), rgba(56, 189, 248, {0.55 * s}), transparent);
             pointer-events: none;
             z-index: 1;
-            animation: pulseGlow 3.2s ease-in-out infinite, microVibrate 0.25s linear infinite;
+            animation: bizPulse 3.4s ease-in-out infinite, bizVibrate 0.28s linear infinite;
         }}
-        .beam-top {{ top: 24%; }}
-        .beam-mid {{ top: 56%; animation-delay: 1.1s; }}
-        .beam-bot {{ top: 82%; animation-delay: 2.0s; }}
+        .biz-line-1 {{ top: 28%; }}
+        .biz-line-2 {{ top: 68%; animation-delay: 1.4s; }}
 
         /* Keep foreground content crisp, highlighted & above background motion */
         [data-testid="stAppViewContainer"] > .main,
@@ -216,13 +210,13 @@ def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str
         }}
 
         [data-testid="stSidebar"] {{
-            background: rgba(6, 15, 32, 0.86) !important;
+            background: rgba(6, 15, 32, 0.88) !important;
             backdrop-filter: blur(14px);
             border-right: 1px solid rgba(125, 211, 252, 0.28);
         }}
 
         .hero-box {{
-            background: linear-gradient(125deg, rgba(14, 38, 76, 0.84) 0%, rgba(22, 58, 110, 0.78) 55%, rgba(9, 22, 46, 0.88) 100%);
+            background: linear-gradient(125deg, rgba(14, 38, 76, 0.86) 0%, rgba(22, 58, 110, 0.80) 55%, rgba(9, 22, 46, 0.90) 100%);
             backdrop-filter: blur(12px);
             border: 1.5px solid rgba(125, 211, 252, 0.52);
             border-radius: 22px;
@@ -275,7 +269,7 @@ def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str
         }}
 
         div[data-testid="metric-container"] {{
-            background: linear-gradient(160deg, rgba(13, 33, 64, 0.86), rgba(8, 20, 40, 0.90));
+            background: linear-gradient(160deg, rgba(13, 33, 64, 0.88), rgba(8, 20, 40, 0.92));
             backdrop-filter: blur(12px);
             border: 1.5px solid rgba(125, 211, 252, 0.38);
             border-radius: 16px;
@@ -301,16 +295,15 @@ def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str
         }}
         </style>
 
-        <div class="insightiq-motion-layer"></div>
-        <div class="motion-ring motion-ring-1"></div>
-        <div class="motion-ring motion-ring-2"></div>
-        <div class="motion-bar-beam beam-top"></div>
-        <div class="motion-bar-beam beam-mid"></div>
-        <div class="motion-bar-beam beam-bot"></div>
+        <div class="insightiq-biz-layer"></div>
+        <div class="biz-chart-frame biz-frame-right"></div>
+        <div class="biz-chart-frame biz-frame-left"></div>
+        <div class="biz-trend-line biz-line-1"></div>
+        <div class="biz-trend-line biz-line-2"></div>
         """,
         unsafe_allow_html=True,
     )
-    return gif_bytes, active_url
+    return gif_bytes, active_gif_src
 
 
 def ask_gemini(key, prompt_text):
@@ -418,20 +411,20 @@ def render_mermaid_diagram(mermaid_code, height=430):
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
     motion_mode = st.selectbox(
-        "🎞️ Motion Backdrop Mode",
-        ["Live Lines + Structures + GIF", "Animated GIF Focus", "Subtle Motion"],
+        "🎞️ Business Motion Mode",
+        ["Business Analytics + GIF", "Market Candles Focus", "Subtle Executive Mode"],
         index=0
     )
     gif_theme = st.selectbox(
-        "✨ Animated GIF Theme",
-        ["Growth Stream", "Neural Nodes & Pulse", "Analytics Bars & Waves"],
+        "📊 Business GIF Theme",
+        ["Business Growth & Candles", "Financial KPI & Market Flow", "Revenue & Forecast Stream"],
         index=0
     )
     custom_url = st.text_input(
-        "Custom GIF / Image URL (Optional)",
-        placeholder="Paste URL or leave blank for built-in GIF"
+        "Custom Business GIF URL (Optional)",
+        placeholder="Paste GIF link or leave blank"
     )
-    strength = st.slider("🌟 Motion & Glow Intensity", 0.3, 1.0, 0.95, step=0.05)
+    strength = st.slider("🌟 Motion & Glow Intensity", 0.3, 1.0, 0.75, step=0.05)
 
     secret_key = ""
     try:
@@ -448,29 +441,29 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("##### 💖 Studio Stickers")
-    st.caption("⚡ Live Lines • 🌀 Structures • 🎞️ GIF • 🧠 AI Diagrams")
+    st.caption("📈 Business GIF • 🕯️ Candles • 📊 Smart BI • 🧠 AI")
 
-gif_bytes, active_url = apply_live_motion_backdrop(motion_mode, gif_theme, custom_url, strength)
+gif_bytes, active_gif_src = apply_business_motion_backdrop(motion_mode, gif_theme, custom_url, strength)
 
-h_left, h_right = st.columns([4.1, 1.5])
+h_left, h_right = st.columns([4.0, 1.6])
 with h_left:
     st.markdown(
         """
         <div class="hero-box">
             <div>
                 <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
-                <span class="sticker-pill sticker-pink">💖 LIVE MOTION & GIF</span>
+                <span class="sticker-pill sticker-pink">💖 BUSINESS & ANALYTICS MOTION</span>
                 <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
                 <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
             </div>
             <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-            <div class="hero-sub">Highlighted BI workspace over live moving lines, vibrating structures, and animated project GIFs.</div>
+            <div class="hero-sub">Business growth candles, KPI trend lines, and analytics motion behind crisp BI cards.</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 with h_right:
-    st.markdown("**🎞️ Live Project GIF**")
+    st.markdown("**📊 Live Business GIF**")
     if custom_url.strip():
         st.image(custom_url.strip(), use_container_width=True)
     else:
@@ -601,7 +594,7 @@ if "df" in st.session_state:
             c1, c2 = st.columns(2)
             with c1:
                 fig_bar = px.bar(
-                    grouped,
+                    grouped.head(25),
                     x=x_col,
                     y=y_col,
                     color=x_col,
@@ -610,27 +603,47 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.85)",
+                    paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                    plot_bgcolor="rgba(6, 16, 34, 0.88)",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
                 st.plotly_chart(fig_bar, use_container_width=True)
 
             with c2:
-                fig_donut = px.pie(
-                    grouped,
-                    names=x_col,
-                    values=y_col,
-                    hole=0.52,
-                    title=f"{y_col} Share Breakdown",
-                    template="plotly_dark"
-                )
-                fig_donut.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
-                    margin=dict(t=45, b=20, l=12, r=12)
-                )
-                st.plotly_chart(fig_donut, use_container_width=True)
+                if len(grouped) <= 10:
+                    fig_share = px.pie(
+                        grouped,
+                        names=x_col,
+                        values=y_col,
+                        hole=0.52,
+                        title=f"{y_col} Share Breakdown",
+                        template="plotly_dark"
+                    )
+                    fig_share.update_layout(
+                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                        margin=dict(t=45, b=20, l=12, r=12)
+                    )
+                else:
+                    top10 = grouped.head(10).copy()
+                    top10[x_col] = top10[x_col].astype(str)
+                    fig_share = px.bar(
+                        top10,
+                        x=y_col,
+                        y=x_col,
+                        orientation="h",
+                        text_auto=".2s",
+                        title=f"Top 10 {x_col} by {y_col}",
+                        template="plotly_dark"
+                    )
+                    fig_share.update_layout(
+                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                        plot_bgcolor="rgba(6, 16, 34, 0.88)",
+                        margin=dict(t=45, b=20, l=12, r=12),
+                        showlegend=False,
+                        yaxis=dict(autorange="reversed")
+                    )
+                st.plotly_chart(fig_share, use_container_width=True)
 
             date_cols = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
             if date_cols:
@@ -647,8 +660,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.85)",
+                    paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                    plot_bgcolor="rgba(6, 16, 34, 0.88)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -678,8 +691,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="rgba(10, 26, 52, 0.85)",
-                        plot_bgcolor="rgba(6, 16, 34, 0.85)",
+                        paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                        plot_bgcolor="rgba(6, 16, 34, 0.88)",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -718,8 +731,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="rgba(10, 26, 52, 0.85)",
-                plot_bgcolor="rgba(6, 16, 34, 0.85)",
+                paper_bgcolor="rgba(10, 26, 52, 0.88)",
+                plot_bgcolor="rgba(6, 16, 34, 0.88)",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
