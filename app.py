@@ -347,4 +347,246 @@ if "df" in st.session_state:
 
     with tab1:
         if cat_cols and numeric_cols:
-            s_
+            s_col1, s_col2 = st.columns(2)
+            with s_col1:
+                x_col = st.selectbox("Group By (Dimension)", cat_cols)
+            with s_col2:
+                y_col = st.selectbox("Metric (Measure)", numeric_cols)
+
+            grouped = df.groupby(x_col, as_index=False)[y_col].sum().sort_values(y_col, ascending=False)
+            top_item = grouped.iloc[0][x_col]
+            top_val = grouped.iloc[0][y_col]
+            st.success(f"🏆 Top Performer for **{y_col}**: **{top_item}** with **{top_val:,.0f}**")
+
+            c1, c2 = st.columns(2)
+            with c1:
+                fig_bar = px.bar(
+                    grouped,
+                    x=x_col,
+                    y=y_col,
+                    color=x_col,
+                    text_auto=".2s",
+                    title=f"{y_col} by {x_col}",
+                    template="plotly_dark"
+                )
+                fig_bar.update_layout(
+                    paper_bgcolor="#0C1B33",
+                    plot_bgcolor="#081326",
+                    margin=dict(t=45, b=20, l=12, r=12),
+                    showlegend=False
+                )
+                st.plotly_chart(fig_bar, use_container_width=True)
+
+            with c2:
+                fig_donut = px.pie(
+                    grouped,
+                    names=x_col,
+                    values=y_col,
+                    hole=0.52,
+                    title=f"{y_col} Share Breakdown",
+                    template="plotly_dark"
+                )
+                fig_donut.update_layout(
+                    paper_bgcolor="#0C1B33",
+                    margin=dict(t=45, b=20, l=12, r=12)
+                )
+                st.plotly_chart(fig_donut, use_container_width=True)
+
+            date_cols = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
+            if date_cols:
+                t_df = df.copy()
+                t_df[date_cols[0]] = pd.to_datetime(t_df[date_cols[0]], errors="coerce")
+                t_df = t_df.dropna(subset=[date_cols[0]]).sort_values(date_cols[0])
+                fig_trend = px.line(
+                    t_df,
+                    x=date_cols[0],
+                    y=y_col,
+                    markers=True,
+                    title=f"{y_col} Trend Timeline",
+                    template="plotly_dark"
+                )
+                fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
+                fig_trend.update_layout(
+                    paper_bgcolor="#0C1B33",
+                    plot_bgcolor="#081326",
+                    margin=dict(t=45, b=20, l=12, r=12)
+                )
+                st.plotly_chart(fig_trend, use_container_width=True)
+
+        with st.expander("📋 Dataset Table Preview"):
+            st.dataframe(df, use_container_width=True, height=280)
+
+    with tab2:
+        if numeric_cols:
+            m1, m2 = st.columns(2)
+            with m1:
+                target_ml = st.selectbox("Target Metric", numeric_cols, key="ml_metric")
+            with m2:
+                forecast_days = st.slider("Forecast Window (Days)", 7, 90, 30)
+
+            date_candidates = [c for c in df.columns if "date" in c.lower() or "time" in c.lower()]
+            if date_candidates:
+                date_col = st.selectbox("Date Field", date_candidates)
+                fc_df = forecast_metric(df, date_col, target_ml, forecast_days)
+                if fc_df is not None:
+                    fig_fc = px.line(
+                        fc_df,
+                        x=date_col,
+                        y=target_ml,
+                        color="Type",
+                        title=f"{forecast_days}-Day Predictive Forecast: {target_ml}",
+                        template="plotly_dark"
+                    )
+                    fig_fc.update_layout(
+                        paper_bgcolor="#0C1B33",
+                        plot_bgcolor="#081326",
+                        margin=dict(t=45, b=20, l=12, r=12)
+                    )
+                    st.plotly_chart(fig_fc, use_container_width=True)
+
+            anomalies = detect_anomalies(df, target_ml)
+            st.markdown(f"#### 🚨 Outlier & Anomaly Log ({len(anomalies)} detected)")
+            if not anomalies.empty:
+                st.dataframe(anomalies, use_container_width=True)
+            else:
+                st.success("No statistical anomalies (|Z| > 2.5) found in this metric.")
+
+    with tab3:
+        if numeric_cols:
+            sim_col = st.selectbox("Simulated Metric", numeric_cols, key="sim_col")
+            pct_change = st.slider("Scenario Adjustment (%)", -50, 150, 20)
+            base_total = float(df[sim_col].sum())
+            new_total = base_total * (1 + pct_change / 100.0)
+            diff_val = new_total - base_total
+
+            s1, s2, s3 = st.columns(3)
+            s1.metric("Current Baseline", f"{base_total:,.0f}")
+            s2.metric("Simulated Total", f"{new_total:,.0f}", delta=f"{pct_change:+}%")
+            s3.metric("Delta Impact", f"{diff_val:+,.0f}")
+
+            sim_df = pd.DataFrame({
+                "Scenario": ["Current Baseline", "Simulated Target"],
+                "Value": [base_total, new_total]
+            })
+            fig_sim = px.bar(
+                sim_df,
+                x="Scenario",
+                y="Value",
+                color="Scenario",
+                text_auto=".2s",
+                title=f"Scenario Comparison: {sim_col}",
+                template="plotly_dark"
+            )
+            fig_sim.update_layout(
+                paper_bgcolor="#0C1B33",
+                plot_bgcolor="#081326",
+                margin=dict(t=45, b=20, l=12, r=12),
+                showlegend=False
+            )
+            st.plotly_chart(fig_sim, use_container_width=True)
+
+    with tab4:
+        st.markdown("#### 🧠 AI-Generated Visual Diagram Studio")
+        st.caption("Generate interactive flowcharts, value-driver trees, or decision workflows tailored to your active dataset.")
+
+        d_col1, d_col2 = st.columns([2, 1.5])
+        with d_col1:
+            diagram_type = st.selectbox(
+                "Diagram Style",
+                [
+                    "Business Value & KPI Driver Flowchart",
+                    "Data Pipeline & Decision Workflow",
+                    "Growth Strategy & Action Mindmap"
+                ]
+            )
+        with d_col2:
+            custom_focus = st.text_input("Custom Focus (Optional)", placeholder="e.g., Revenue & Cost optimization")
+
+        if st.button("🎨 Generate AI Diagram", use_container_width=True):
+            if not api_key:
+                st.error("Please add your Gemini API Key in the sidebar to generate AI diagrams.")
+            else:
+                diag_prompt = (
+                    f"Create a clean, valid Mermaid.js diagram ({diagram_type}) based on this dataset.\n"
+                    f"Focus: {custom_focus or 'Overall business performance'}\n"
+                    f"Columns: {list(df.columns)}\n"
+                    f"Key KPIs: {kpi_dict}\n"
+                    "Rules: Output ONLY a ```mermaid code block. Use simple alphanumeric node IDs and short labels without special quotes or parentheses inside node labels."
+                )
+                with st.spinner("Designing diagram with AI..."):
+                    raw_diag = ask_gemini(api_key, diag_prompt)
+                    st.session_state["mermaid_code"] = extract_mermaid_code(raw_diag)
+
+        default_mermaid = """flowchart TD
+    A[Raw Business Data] --> B[Auto-Clean & Health Check]
+    B --> C[KPI & Segment Explorer]
+    B --> D[ML Forecast & Anomaly Alert]
+    C --> E[What-If Scenario Simulator]
+    D --> F[Executive AI Brief & PDF]
+    E --> F"""
+
+        active_mermaid = st.session_state.get("mermaid_code", default_mermaid)
+        render_mermaid_diagram(active_mermaid, height=420)
+
+        with st.expander("🧾 View / Edit Mermaid Diagram Code"):
+            edited_mmd = st.text_area("Mermaid Code", value=active_mermaid, height=160)
+            if edited_mmd != active_mermaid:
+                st.session_state["mermaid_code"] = edited_mmd
+                st.rerun()
+            st.download_button(
+                "⬇️ Download Diagram (.mmd)",
+                data=edited_mmd.encode("utf-8"),
+                file_name="InsightIQ_Diagram.mmd",
+                mime="text/plain"
+            )
+
+    with tab5:
+        if "ai_summary" not in st.session_state:
+            st.session_state["ai_summary"] = "Click **Generate Executive Brief** to produce structured insights from your active dataset."
+
+        b1, b2 = st.columns([1.4, 1.6])
+        with b1:
+            if st.button("✨ Generate Executive Brief", use_container_width=True):
+                if not api_key:
+                    st.error("Please add your Gemini API Key in the sidebar.")
+                else:
+                    prompt = (
+                        "You are an executive business analyst. Review the dataset metrics below and provide:\n"
+                        "1) 4 concise, high-impact findings citing exact numbers\n"
+                        "2) 3 practical next steps for leadership\n\n"
+                        f"Columns: {list(df.columns)}\n"
+                        f"Summary Statistics:\n{df.describe().to_string()}"
+                    )
+                    with st.spinner("Synthesizing executive brief..."):
+                        st.session_state["ai_summary"] = ask_gemini(api_key, prompt)
+
+        with b2:
+            pdf_bytes = create_pdf_report(kpi_dict, st.session_state["ai_summary"])
+            st.download_button(
+                "📥 Download Executive PDF",
+                data=pdf_bytes,
+                file_name="InsightIQ_Executive_Brief.pdf",
+                mime="application/pdf",
+                use_container_width=True
+            )
+
+        st.markdown("---")
+        st.markdown(st.session_state["ai_summary"])
+
+    with tab6:
+        query = st.text_input("Ask a question about the current dataset", placeholder="e.g., Compare average cost and profit across categories")
+        if query:
+            if not api_key:
+                st.error("Please add your Gemini API Key in the sidebar.")
+            else:
+                chat_prompt = (
+                    f"Columns: {list(df.columns)}\n"
+                    f"Sample Rows:\n{df.head(15).to_string()}\n"
+                    f"Summary Stats:\n{df.describe().to_string()}\n"
+                    f"Question: {query}\n"
+                    "Respond clearly and concisely using exact figures from the dataset."
+                )
+                with st.spinner("Analyzing dataset..."):
+                    st.markdown(ask_gemini(api_key, chat_prompt))
+else:
+    st.info("👈 Upload a **CSV / Excel** file in the sidebar or click **Load Sample Business Data** to begin.")
