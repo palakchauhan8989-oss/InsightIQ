@@ -19,65 +19,56 @@ st.set_page_config(
 
 
 @st.cache_data(show_spinner=False)
-def build_project_gif_base64(theme_name: str) -> str:
-    """Generates a real multi-frame animated GIF in memory using PIL & NumPy (zero external link failures)."""
-    width, height = 640, 360
-    num_frames = 18
+def build_project_gif_bytes(theme_name: str) -> bytes:
+    """Generates a real multi-frame animated GIF in memory using PIL & NumPy."""
+    width, height = 480, 270
+    num_frames = 16
     frames = []
 
-    if theme_name == "Analytics Bars & Waves":
+    if theme_name == "Growth Stream":
         c1, c2, c3 = (56, 189, 248), (244, 114, 182), (52, 211, 153)
     elif theme_name == "Neural Nodes & Pulse":
         c1, c2, c3 = (129, 140, 248), (56, 189, 248), (251, 191, 36)
     else:
         c1, c2, c3 = (45, 212, 191), (244, 114, 182), (96, 165, 250)
 
-    rng = np.random.default_rng(101)
+    rng = np.random.default_rng(2026)
     nodes = [
         (
-            float(rng.uniform(40, width - 40)),
-            float(rng.uniform(40, height - 40)),
-            float(rng.uniform(-3.5, 3.5)),
-            float(rng.uniform(-3.5, 3.5)),
-            int(rng.integers(5, 11)),
+            float(rng.uniform(30, width - 30)),
+            float(rng.uniform(30, height - 30)),
+            float(rng.uniform(-4.0, 4.0)),
+            float(rng.uniform(-4.0, 4.0)),
+            int(rng.integers(5, 10)),
         )
-        for _ in range(18)
+        for _ in range(16)
     ]
 
     for f in range(num_frames):
         phase = (f / num_frames) * 2 * np.pi
-        img = Image.new("RGB", (width, height), (7, 18, 38))
+        img = Image.new("RGB", (width, height), (7, 19, 40))
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # Glowing soft orbs
-        ox1 = int(width * (0.25 + 0.18 * np.sin(phase)))
-        oy1 = int(height * (0.35 + 0.15 * np.cos(phase)))
-        draw.ellipse([ox1 - 120, oy1 - 120, ox1 + 120, oy1 + 120], fill=(*c1, 55))
-
-        ox2 = int(width * (0.75 + 0.18 * np.cos(phase)))
-        oy2 = int(height * (0.65 + 0.15 * np.sin(phase)))
-        draw.ellipse([ox2 - 130, oy2 - 130, ox2 + 130, oy2 + 130], fill=(*c2, 50))
-
-        # Animated chart bars
-        bar_count = 14
-        bar_w = 26
-        gap = 16
+        # Animated bar structures
+        bar_count = 12
+        bar_w = 22
+        gap = 14
         start_x = (width - (bar_count * (bar_w + gap))) // 2
         for b in range(bar_count):
-            val = 0.25 + 0.75 * (0.5 + 0.5 * np.sin(phase + b * 0.55))
-            bh = int(val * 140)
+            val = 0.25 + 0.75 * (0.5 + 0.5 * np.sin(phase + b * 0.6))
+            bh = int(val * 110)
             bx = start_x + b * (bar_w + gap)
-            by = height - 35 - bh
+            by = height - 26 - bh
             col = c1 if b % 3 == 0 else (c2 if b % 3 == 1 else c3)
-            draw.rounded_rectangle([bx, by, bx + bar_w, height - 35], radius=6, fill=(*col, 115))
+            draw.rounded_rectangle([bx, by, bx + bar_w, height - 26], radius=5, fill=(*col, 145))
 
-        # Animated trend wave
+        # Animated wave line
         wave_pts = []
-        for x in range(0, width + 16, 16):
-            y = int(height * 0.36 + np.sin(x * 0.015 + phase) * 34 + np.cos(x * 0.025 - phase) * 14)
+        for x in range(0, width + 12, 12):
+            y = int(height * 0.35 + np.sin(x * 0.02 + phase) * 26 + np.cos(x * 0.03 - phase) * 10)
             wave_pts.append((x, y))
         if len(wave_pts) > 1:
-            draw.line(wave_pts, fill=(*c3, 190), width=4)
+            draw.line(wave_pts, fill=(*c3, 220), width=3)
 
         # Moving connected nodes
         curr_pts = []
@@ -90,13 +81,12 @@ def build_project_gif_base64(theme_name: str) -> str:
             x1, y1, r1 = curr_pts[i]
             for j in range(i + 1, len(curr_pts)):
                 x2, y2, _ = curr_pts[j]
-                dist = np.hypot(x1 - x2, y1 - y2)
-                if dist < 125:
-                    draw.line([(x1, y1), (x2, y2)], fill=(148, 197, 255, 75), width=2)
+                if np.hypot(x1 - x2, y1 - y2) < 105:
+                    draw.line([(x1, y1), (x2, y2)], fill=(125, 211, 252, 95), width=2)
             col = c1 if i % 2 == 0 else c2
-            draw.ellipse([x1 - r1, y1 - r1, x1 + r1, y1 + r1], fill=(*col, 210))
+            draw.ellipse([x1 - r1, y1 - r1, x1 + r1, y1 + r1], fill=(*col, 230))
 
-        img = img.filter(ImageFilter.GaussianBlur(radius=1.2))
+        img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
         frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=128))
 
     buf = io.BytesIO()
@@ -105,102 +95,140 @@ def build_project_gif_base64(theme_name: str) -> str:
         format="GIF",
         save_all=True,
         append_images=frames[1:],
-        duration=95,
+        duration=85,
         loop=0,
         optimize=False,
     )
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    return buf.getvalue()
 
 
-def apply_live_background(bg_mode: str, gif_theme: str, custom_url: str, visibility: float):
-    vis = max(0.25, min(0.95, float(visibility)))
-    gif_b64 = build_project_gif_base64(gif_theme)
-    bg_media_url = custom_url.strip() if custom_url.strip() else f"data:image/gif;base64,{gif_b64}"
+def apply_live_motion_backdrop(motion_mode: str, gif_theme: str, custom_url: str, strength: float):
+    s = max(0.25, min(1.0, float(strength)))
+    gif_bytes = build_project_gif_bytes(gif_theme)
+    gif_b64 = base64.b64encode(gif_bytes).decode("ascii")
+    active_url = custom_url.strip() if custom_url.strip() else f"data:image/gif;base64,{gif_b64}"
 
-    gif_bg_css = ""
-    if bg_mode in ["Animated GIF + Live Motion", "Project Animated GIF Only"]:
-        gif_bg_css = f"""
-        .stApp::before {{
-            content: "";
-            position: fixed;
-            inset: 0;
-            background-image: url("{bg_media_url}");
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-            opacity: {min(0.85, vis * 0.85)};
-            z-index: 0;
-            pointer-events: none;
-        }}
-        """
-
-    motion_css = ""
-    if bg_mode in ["Animated GIF + Live Motion", "Live Aurora Motion"]:
-        motion_css = f"""
-        @keyframes insightiqShift {{
-            0% {{ background-position: 0% 50%; }}
-            50% {{ background-position: 100% 50%; }}
-            100% {{ background-position: 0% 50%; }}
-        }}
-        .stApp::after {{
-            content: "";
-            position: fixed;
-            inset: 0;
-            background:
-                radial-gradient(circle at 18% 22%, rgba(56, 189, 248, {0.24 * vis}), transparent 42%),
-                radial-gradient(circle at 82% 30%, rgba(244, 114, 182, {0.22 * vis}), transparent 44%),
-                linear-gradient(130deg, rgba(5, 13, 28, {0.72 - 0.30 * vis}), rgba(10, 25, 52, {0.66 - 0.28 * vis}));
-            background-size: 160% 160%;
-            animation: insightiqShift 12s ease-in-out infinite;
-            z-index: 0;
-            pointer-events: none;
-        }}
-        """
-    else:
-        motion_css = f"""
-        .stApp::after {{
-            content: "";
-            position: fixed;
-            inset: 0;
-            background: rgba(5, 13, 28, {max(0.18, 0.72 - 0.45 * vis)});
-            z-index: 0;
-            pointer-events: none;
-        }}
-        """
-
+    # Pure CSS animated lines, structures, scanning beams & subtle vibration (100% reliable)
     st.markdown(
         f"""
         <style>
+        @keyframes pulseGlow {{
+            0%, 100% {{ opacity: {0.35 * s}; transform: scale(1); }}
+            50% {{ opacity: {0.75 * s}; transform: scale(1.03); }}
+        }}
+        @keyframes lineSweep {{
+            0% {{ background-position: 0% 0%, 0% 0%, 0% 100%; }}
+            50% {{ background-position: 100% 60%, 80% 40%, 100% 0%; }}
+            100% {{ background-position: 0% 0%, 0% 0%, 0% 100%; }}
+        }}
+        @keyframes microVibrate {{
+            0%, 100% {{ transform: translate(0px, 0px); }}
+            25% {{ transform: translate(1.2px, -1.0px); }}
+            50% {{ transform: translate(-1.2px, 1.0px); }}
+            75% {{ transform: translate(1.0px, 1.2px); }}
+        }}
+        @keyframes spinStructure {{
+            0% {{ transform: rotate(0deg) scale(1); }}
+            50% {{ transform: rotate(180deg) scale(1.06); }}
+            100% {{ transform: rotate(360deg) scale(1); }}
+        }}
+
         [data-testid="stAppViewContainer"],
         .stApp,
         [data-testid="stHeader"],
         section.main {{
             background-color: #050c1a !important;
         }}
-        {gif_bg_css}
-        {motion_css}
 
+        /* Full-screen animated lines, grid structures & motion waves */
+        .insightiq-motion-layer {{
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 18% 22%, rgba(56, 189, 248, {0.26 * s}), transparent 38%),
+                radial-gradient(circle at 82% 28%, rgba(244, 114, 182, {0.24 * s}), transparent 40%),
+                radial-gradient(circle at 52% 78%, rgba(52, 211, 153, {0.20 * s}), transparent 42%),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(56, 189, 248, {0.09 * s}) 0px,
+                    rgba(56, 189, 248, {0.09 * s}) 1px,
+                    transparent 1px,
+                    transparent 64px
+                ),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(244, 114, 182, {0.07 * s}) 0px,
+                    rgba(244, 114, 182, {0.07 * s}) 1px,
+                    transparent 1px,
+                    transparent 64px
+                );
+            background-size: 160% 160%, 160% 160%, 160% 160%, 128px 100%, 100% 128px;
+            animation: lineSweep 14s ease-in-out infinite, microVibrate 0.35s linear infinite;
+        }}
+
+        /* Animated geometric structures & vibrating nodes in background */
+        .motion-ring {{
+            position: fixed;
+            border-radius: 50%;
+            border: 1.5px dashed rgba(125, 211, 252, {0.32 * s});
+            pointer-events: none;
+            z-index: 1;
+            animation: spinStructure 26s linear infinite, microVibrate 0.4s ease-in-out infinite;
+        }}
+        .motion-ring-1 {{
+            width: 340px;
+            height: 340px;
+            top: 14%;
+            right: 8%;
+            border-color: rgba(56, 189, 248, {0.34 * s});
+        }}
+        .motion-ring-2 {{
+            width: 240px;
+            height: 240px;
+            bottom: 12%;
+            left: 22%;
+            border-color: rgba(244, 114, 182, {0.32 * s});
+            animation-direction: reverse;
+        }}
+        .motion-bar-beam {{
+            position: fixed;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, {0.55 * s}), rgba(244, 114, 182, {0.55 * s}), transparent);
+            pointer-events: none;
+            z-index: 1;
+            animation: pulseGlow 3.2s ease-in-out infinite, microVibrate 0.25s linear infinite;
+        }}
+        .beam-top {{ top: 24%; }}
+        .beam-mid {{ top: 56%; animation-delay: 1.1s; }}
+        .beam-bot {{ top: 82%; animation-delay: 2.0s; }}
+
+        /* Keep foreground content crisp, highlighted & above background motion */
         [data-testid="stAppViewContainer"] > .main,
         [data-testid="stSidebar"],
         [data-testid="stHeader"] {{
             position: relative;
-            z-index: 2 !important;
+            z-index: 5 !important;
         }}
 
         [data-testid="stSidebar"] {{
-            background: rgba(6, 15, 32, 0.80) !important;
-            backdrop-filter: blur(12px);
-            border-right: 1px solid rgba(125, 211, 252, 0.25);
+            background: rgba(6, 15, 32, 0.86) !important;
+            backdrop-filter: blur(14px);
+            border-right: 1px solid rgba(125, 211, 252, 0.28);
         }}
 
         .hero-box {{
-            background: linear-gradient(125deg, rgba(13, 35, 70, 0.56) 0%, rgba(22, 56, 106, 0.50) 55%, rgba(8, 20, 42, 0.62) 100%);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(125, 211, 252, 0.38);
+            background: linear-gradient(125deg, rgba(14, 38, 76, 0.84) 0%, rgba(22, 58, 110, 0.78) 55%, rgba(9, 22, 46, 0.88) 100%);
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(125, 211, 252, 0.52);
             border-radius: 22px;
-            padding: 22px 26px;
-            margin-bottom: 18px;
-            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.35);
+            padding: 20px 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.14);
         }}
 
         .sticker-pill {{
@@ -208,7 +236,7 @@ def apply_live_background(bg_mode: str, gif_theme: str, custom_url: str, visibil
             align-items: center;
             gap: 6px;
             background: rgba(56, 189, 248, 0.18);
-            border: 1px solid rgba(56, 189, 248, 0.44);
+            border: 1px solid rgba(56, 189, 248, 0.46);
             color: #7DD3FC;
             padding: 4px 12px;
             border-radius: 999px;
@@ -219,40 +247,40 @@ def apply_live_background(bg_mode: str, gif_theme: str, custom_url: str, visibil
         }}
         .sticker-pink {{
             background: rgba(244, 114, 182, 0.18);
-            border-color: rgba(244, 114, 182, 0.45);
+            border-color: rgba(244, 114, 182, 0.48);
             color: #F9A8D4;
         }}
         .sticker-green {{
             background: rgba(52, 211, 153, 0.18);
-            border-color: rgba(52, 211, 153, 0.45);
+            border-color: rgba(52, 211, 153, 0.48);
             color: #6EE7B7;
         }}
         .sticker-amber {{
             background: rgba(251, 191, 36, 0.18);
-            border-color: rgba(251, 191, 36, 0.45);
+            border-color: rgba(251, 191, 36, 0.48);
             color: #FCD34D;
         }}
 
         .hero-title {{
-            font-size: 30px;
+            font-size: 29px;
             font-weight: 800;
             color: #FFFFFF;
             margin: 4px 0 6px 0;
             letter-spacing: -0.3px;
         }}
         .hero-sub {{
-            font-size: 14px;
+            font-size: 13.8px;
             color: #DCEAFB;
             margin: 0;
         }}
 
         div[data-testid="metric-container"] {{
-            background: rgba(10, 26, 52, 0.56);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(125, 211, 252, 0.28);
+            background: linear-gradient(160deg, rgba(13, 33, 64, 0.86), rgba(8, 20, 40, 0.90));
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(125, 211, 252, 0.38);
             border-radius: 16px;
             padding: 15px 18px;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), 0 0 14px rgba(56, 189, 248, 0.08);
             transition: transform 0.2s ease, border-color 0.2s ease;
         }}
         div[data-testid="metric-container"]:hover {{
@@ -263,19 +291,26 @@ def apply_live_background(bg_mode: str, gif_theme: str, custom_url: str, visibil
         .stButton > button, .stDownloadButton > button {{
             border-radius: 12px;
             font-weight: 600;
-            background: rgba(13, 33, 66, 0.78);
-            color: #EAF2FF;
-            border: 1px solid rgba(56, 189, 248, 0.4);
+            background: rgba(14, 36, 72, 0.88);
+            color: #FFFFFF;
+            border: 1px solid rgba(56, 189, 248, 0.45);
         }}
         .stButton > button:hover, .stDownloadButton > button:hover {{
             border-color: #38BDF8;
-            box-shadow: 0 0 16px rgba(56, 189, 248, 0.26);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
         }}
         </style>
+
+        <div class="insightiq-motion-layer"></div>
+        <div class="motion-ring motion-ring-1"></div>
+        <div class="motion-ring motion-ring-2"></div>
+        <div class="motion-bar-beam beam-top"></div>
+        <div class="motion-bar-beam beam-mid"></div>
+        <div class="motion-bar-beam beam-bot"></div>
         """,
         unsafe_allow_html=True,
     )
-    return bg_media_url
+    return gif_bytes, active_url
 
 
 def ask_gemini(key, prompt_text):
@@ -355,7 +390,7 @@ def render_mermaid_diagram(mermaid_code, height=430):
         body {{
           margin: 0;
           padding: 16px;
-          background: rgba(8, 20, 38, 0.85);
+          background: rgba(8, 20, 38, 0.90);
           color: #EAF2FF;
           font-family: sans-serif;
           display: flex;
@@ -382,21 +417,21 @@ def render_mermaid_diagram(mermaid_code, height=430):
 
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
-    bg_mode = st.selectbox(
-        "🎞️ Background Mode",
-        ["Animated GIF + Live Motion", "Project Animated GIF Only", "Live Aurora Motion"],
+    motion_mode = st.selectbox(
+        "🎞️ Motion Backdrop Mode",
+        ["Live Lines + Structures + GIF", "Animated GIF Focus", "Subtle Motion"],
         index=0
     )
     gif_theme = st.selectbox(
         "✨ Animated GIF Theme",
-        ["Analytics Bars & Waves", "Neural Nodes & Pulse", "Growth Stream"],
+        ["Growth Stream", "Neural Nodes & Pulse", "Analytics Bars & Waves"],
         index=0
     )
     custom_url = st.text_input(
         "Custom GIF / Image URL (Optional)",
         placeholder="Paste URL or leave blank for built-in GIF"
     )
-    visibility = st.slider("🌟 Background Visibility", 0.25, 0.95, 0.75, step=0.05)
+    strength = st.slider("🌟 Motion & Glow Intensity", 0.3, 1.0, 0.95, step=0.05)
 
     secret_key = ""
     try:
@@ -413,30 +448,33 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("##### 💖 Studio Stickers")
-    st.caption("🎞️ Built-in GIF • 📊 Smart BI • 🧠 AI Diagrams • 📄 PDF")
+    st.caption("⚡ Live Lines • 🌀 Structures • 🎞️ GIF • 🧠 AI Diagrams")
 
-active_bg_src = apply_live_background(bg_mode, gif_theme, custom_url, visibility)
+gif_bytes, active_url = apply_live_motion_backdrop(motion_mode, gif_theme, custom_url, strength)
 
-h_left, h_right = st.columns([4.4, 1.2])
+h_left, h_right = st.columns([4.1, 1.5])
 with h_left:
     st.markdown(
         """
         <div class="hero-box">
             <div>
                 <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
-                <span class="sticker-pill sticker-pink">💖 LIVE ANIMATED GIF BG</span>
+                <span class="sticker-pill sticker-pink">💖 LIVE MOTION & GIF</span>
                 <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
                 <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
             </div>
             <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-            <div class="hero-sub">Built-in animated analytics GIF & live motion running across the background behind glassy BI cards.</div>
+            <div class="hero-sub">Highlighted BI workspace over live moving lines, vibrating structures, and animated project GIFs.</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 with h_right:
-    st.markdown("**🎞️ Active GIF Loop**")
-    st.image(active_bg_src, use_container_width=True)
+    st.markdown("**🎞️ Live Project GIF**")
+    if custom_url.strip():
+        st.image(custom_url.strip(), use_container_width=True)
+    else:
+        st.image(gif_bytes, use_container_width=True)
 
 
 @st.cache_data
@@ -572,8 +610,8 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.62)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.62)",
+                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
+                    plot_bgcolor="rgba(6, 16, 34, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
@@ -589,7 +627,7 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_donut.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.62)",
+                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_donut, use_container_width=True)
@@ -609,8 +647,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="rgba(10, 26, 52, 0.62)",
-                    plot_bgcolor="rgba(6, 16, 34, 0.62)",
+                    paper_bgcolor="rgba(10, 26, 52, 0.85)",
+                    plot_bgcolor="rgba(6, 16, 34, 0.85)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -640,8 +678,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="rgba(10, 26, 52, 0.62)",
-                        plot_bgcolor="rgba(6, 16, 34, 0.62)",
+                        paper_bgcolor="rgba(10, 26, 52, 0.85)",
+                        plot_bgcolor="rgba(6, 16, 34, 0.85)",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -680,8 +718,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="rgba(10, 26, 52, 0.62)",
-                plot_bgcolor="rgba(6, 16, 34, 0.62)",
+                paper_bgcolor="rgba(10, 26, 52, 0.85)",
+                plot_bgcolor="rgba(6, 16, 34, 0.85)",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
