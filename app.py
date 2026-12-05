@@ -14,144 +14,383 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Project-related GIFs & looping ambient video URLs (with graceful fallbacks)
-DATA_GIF_1 = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/3o7abB06u9bNzA8luU/giphy.gif"
-DATA_GIF_2 = "https://media.giphy.com/media/v1.Y2lkPTc5MGI3Ex1dXJ6c2k3aXZqM2V2ZzR6c3B0a2N6N2Q2dG1qZ3R0a2N6/l0HlBO7eyXzSZkJri/giphy.gif"
-AMBIENT_VIDEO_URL = "https://assets.mixkit.co/videos/preview/mixkit-digital-animation-of-futuristic-lines-99782-large.mp4"
+
+def render_full_background_motion(motion_style: str, intensity: float):
+    # Full-viewport animated background canvas + SVG waves (100% reliable, never breaks)
+    opacity_val = max(0.25, min(0.95, float(intensity)))
+    speed_mult = 1.6 if motion_style == "Energetic Data Flow" else (0.75 if motion_style == "Calm Pastel Waves" else 1.1)
+
+    bg_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          width: 100%;
+          height: 100%;
+          overflow: hidden;
+          background: #050d1c;
+        }}
+        canvas {{
+          display: block;
+          width: 100vw;
+          height: 100vh;
+        }}
+      </style>
+    </head>
+    <body>
+      <canvas id="bgCanvas"></canvas>
+      <script>
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, dpr;
+
+        function resize() {{
+          dpr = window.devicePixelRatio || 1;
+          w = window.innerWidth;
+          h = window.innerHeight;
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }}
+        resize();
+        window.addEventListener('resize', resize);
+
+        const styleMode = "{motion_style}";
+        const speed = {speed_mult};
+        const alphaScale = {opacity_val};
+
+        const palette = styleMode === "Calm Pastel Waves"
+          ? ["#7dd3fc", "#f9a8d4", "#6ee7b7", "#c4b5fd"]
+          : ["#38bdf8", "#818cf8", "#2dd4bf", "#f472b6"];
+
+        const nodes = Array.from({{ length: 46 }}, (_, i) => ({{
+          x: Math.random() * 1920,
+          y: Math.random() * 1080,
+          vx: (Math.random() - 0.5) * 0.7 * speed,
+          vy: (Math.random() - 0.5) * 0.7 * speed,
+          r: 2.2 + Math.random() * 3.4,
+          color: palette[i % palette.length],
+          pulse: Math.random() * Math.PI * 2
+        }}));
+
+        const bars = Array.from({{ length: 18 }}, (_, i) => ({{
+          idx: i,
+          base: 0.25 + Math.random() * 0.55,
+          phase: i * 0.45
+        }}));
+
+        let t = 0;
+        function draw() {{
+          t += 0.016 * speed;
+          ctx.clearRect(0, 0, w, h);
+
+          // Rich dark-navy gradient wash
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, "rgba(10, 26, 54, 0.92)");
+          grad.addColorStop(0.5, "rgba(7, 17, 36, 0.88)");
+          grad.addColorStop(1, "rgba(15, 23, 48, 0.94)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Soft glowing orbs
+          const orbs = [
+            {{ x: w * (0.22 + 0.06 * Math.sin(t * 0.6)), y: h * (0.28 + 0.05 * Math.cos(t * 0.5)), r: Math.min(w, h) * 0.28, c: "rgba(56, 189, 248, 0.14)" }},
+            {{ x: w * (0.78 + 0.06 * Math.cos(t * 0.5)), y: h * (0.68 + 0.06 * Math.sin(t * 0.45)), r: Math.min(w, h) * 0.32, c: "rgba(244, 114, 182, 0.12)" }},
+            {{ x: w * 0.5, y: h * (0.48 + 0.05 * Math.sin(t * 0.4)), r: Math.min(w, h) * 0.25, c: "rgba(45, 212, 191, 0.10)" }}
+          ];
+          for (const o of orbs) {{
+            const rg = ctx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.r);
+            rg.addColorStop(0, o.c);
+            rg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+            ctx.fill();
+          }}
+
+          // Animated BI trend waves in background
+          for (let waveIdx = 0; waveIdx < 2; waveIdx++) {{
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 24) {{
+              const y = h * (0.62 + waveIdx * 0.14)
+                + Math.sin(x * 0.0055 + t * (1.2 + waveIdx * 0.35) + waveIdx) * (26 + waveIdx * 10)
+                + Math.cos(x * 0.012 - t * 0.8) * 10;
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }}
+            ctx.strokeStyle = waveIdx === 0
+              ? `rgba(56, 189, 248, ${{0.22 * alphaScale}})`
+              : `rgba(244, 114, 182, ${{0.18 * alphaScale}})`;
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }}
+
+          // Subtle animated bar-chart silhouette along bottom
+          const barAreaW = w * 0.86;
+          const startX = w * 0.07;
+          const slotW = barAreaW / bars.length;
+          for (const b of bars) {{
+            const amp = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.8 + b.phase))) * b.base * (h * 0.22);
+            const bx = startX + b.idx * slotW + slotW * 0.2;
+            const bw = slotW * 0.55;
+            const by = h - amp - 12;
+            ctx.fillStyle = `rgba(125, 211, 252, ${{0.11 * alphaScale}})`;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, amp, 6);
+            ctx.fill();
+          }}
+
+          // Connected data nodes & neural lines
+          for (let i = 0; i < nodes.length; i++) {{
+            const n = nodes[i];
+            n.x += n.vx;
+            n.y += n.vy;
+            n.pulse += 0.04 * speed;
+            if (n.x < -20) n.x = w + 20;
+            if (n.x > w + 20) n.x = -20;
+            if (n.y < -20) n.y = h + 20;
+            if (n.y > h + 20) n.y = -20;
+
+            for (let j = i + 1; j < nodes.length; j++) {{
+              const m = nodes[j];
+              const dx = n.x - m.x;
+              const dy = n.y - m.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 145) {{
+                const lineAlpha = (1 - dist / 145) * 0.22 * alphaScale;
+                ctx.strokeStyle = `rgba(125, 211, 252, ${{lineAlpha}})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(n.x, n.y);
+                ctx.lineTo(m.x, m.y);
+                ctx.stroke();
+              }}
+            }}
+
+            const glowR = n.r + Math.sin(n.pulse) * 1.1;
+            ctx.fillStyle = n.color;
+            ctx.globalAlpha = Math.min(1, 0.65 * alphaScale);
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }}
+
+          requestAnimationFrame(draw);
+        }}
+        draw();
+      </script>
+    </body>
+    </html>
+    """
+
+    # Inject fixed full-screen iframe into parent Streamlit document
+    parent_script = f"""
+    <script>
+      (function() {{
+        const doc = window.parent.document;
+        let frame = doc.getElementById("insightiq-bg-frame");
+        if (!frame) {{
+          frame = doc.createElement("iframe");
+          frame.id = "insightiq-bg-frame";
+          frame.style.position = "fixed";
+          frame.style.top = "0";
+          frame.style.left = "0";
+          frame.style.width = "100vw";
+          frame.style.height = "100vh";
+          frame.style.border = "none";
+          frame.style.zIndex = "0";
+          frame.style.pointerEvents = "none";
+          doc.body.prepend(frame);
+        }}
+        const srcDoc = {repr(bg_html)};
+        frame.srcdoc = srcDoc;
+      }})();
+    </script>
+    """
+    components.html(parent_script, height=0, width=0)
 
 
-def inject_ambient_styles(bg_mode: str):
-    video_bg_html = ""
-    gif_bg_html = ""
-
-    if bg_mode == "Looping Video":
-        video_bg_html = f"""
-        <video autoplay loop muted playsinline class="ambient-bg-video">
-            <source src="{AMBIENT_VIDEO_URL}" type="video/mp4">
-        </video>
+def render_mini_motion_widget(widget_type: str, height: int = 115):
+    if widget_type == "data_stream":
+        inner = """
+        <canvas id="c1"></canvas>
+        <script>
+          const c = document.getElementById('c1'), ctx = c.getContext('2d');
+          c.width = c.parentElement.clientWidth || 260; c.height = c.parentElement.clientHeight || 110;
+          let p = 0;
+          function loop(){
+            p += 0.04; ctx.clearRect(0,0,c.width,c.height);
+            ctx.fillStyle = 'rgba(8,22,44,0.85)'; ctx.fillRect(0,0,c.width,c.height);
+            [0,1,2].forEach((row, idx) => {
+              const y = 26 + idx*28;
+              ctx.strokeStyle = 'rgba(56,189,248,0.25)'; ctx.beginPath(); ctx.moveTo(12,y); ctx.lineTo(c.width-12,y); ctx.stroke();
+              const x = 12 + ((p*45 + idx*70) % Math.max(40, c.width-24));
+              ctx.fillStyle = idx===0 ? '#38bdf8' : (idx===1 ? '#f472b6' : '#34d399');
+              ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2); ctx.fill();
+            });
+            requestAnimationFrame(loop);
+          } loop();
+        </script>
         """
-    elif bg_mode == "Animated GIF":
-        gif_bg_html = f"""
-        <img src="{DATA_GIF_1}" alt="Ambient analytics motion" class="ambient-bg-gif" />
+    elif widget_type == "growth_bars":
+        inner = """
+        <canvas id="c2"></canvas>
+        <script>
+          const c = document.getElementById('c2'), ctx = c.getContext('2d');
+          c.width = c.parentElement.clientWidth || 220; c.height = c.parentElement.clientHeight || 110;
+          let t = 0;
+          function loop(){
+            t += 0.05; ctx.clearRect(0,0,c.width,c.height);
+            ctx.fillStyle = 'rgba(8,22,44,0.85)'; ctx.fillRect(0,0,c.width,c.height);
+            const cols = 8, gap = 8, bw = (c.width - 24 - gap*(cols-1))/cols;
+            for(let i=0;i<cols;i++){
+              const hBar = 18 + (0.5 + 0.5*Math.sin(t + i*0.7)) * (c.height - 34);
+              ctx.fillStyle = i%2===0 ? '#38bdf8' : '#f472b6';
+              ctx.beginPath(); ctx.roundRect(12 + i*(bw+gap), c.height - 10 - hBar, bw, hBar, 5); ctx.fill();
+            }
+            requestAnimationFrame(loop);
+          } loop();
+        </script>
+        """
+    else:
+        inner = """
+        <canvas id="c3"></canvas>
+        <script>
+          const c = document.getElementById('c3'), ctx = c.getContext('2d');
+          c.width = c.parentElement.clientWidth || 220; c.height = c.parentElement.clientHeight || 110;
+          let t = 0;
+          function loop(){
+            t += 0.035; ctx.clearRect(0,0,c.width,c.height);
+            ctx.fillStyle = 'rgba(8,22,44,0.85)'; ctx.fillRect(0,0,c.width,c.height);
+            ctx.strokeStyle = '#6ee7b7'; ctx.lineWidth = 2.5; ctx.beginPath();
+            for(let x=10; x<c.width-10; x+=6){
+              const y = c.height/2 + Math.sin(x*0.04 + t)*18 + Math.cos(x*0.02 - t)*8;
+              if(x===10) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+            requestAnimationFrame(loop);
+          } loop();
+        </script>
         """
 
-    st.markdown(
-        f"""
-        {video_bg_html}
-        {gif_bg_html}
-        <div class="ambient-bg-overlay"></div>
-        <style>
-        .stApp {{
-            background: transparent;
-            color: #EEF5FF;
-        }}
-        .ambient-bg-video, .ambient-bg-gif {{
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            object-fit: cover;
-            z-index: -3;
-            opacity: 0.16;
-            filter: blur(1.5px) saturate(1.2);
-            pointer-events: none;
-        }}
-        .ambient-bg-overlay {{
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: -2;
-            background: radial-gradient(circle at 18% 12%, rgba(20, 49, 92, 0.78) 0%, rgba(7, 18, 36, 0.90) 58%, rgba(4, 10, 20, 0.96) 100%);
-            pointer-events: none;
-        }}
-        .hero-box {{
-            background: linear-gradient(125deg, rgba(16, 40, 78, 0.86) 0%, rgba(22, 58, 108, 0.82) 55%, rgba(10, 24, 48, 0.90) 100%);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(110, 231, 249, 0.28);
-            border-radius: 20px;
-            padding: 20px 24px;
-            margin-bottom: 16px;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
-        }}
-        .motion-strip {{
-            background: linear-gradient(90deg, rgba(13, 32, 62, 0.84), rgba(18, 46, 86, 0.82), rgba(13, 32, 62, 0.84));
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(125, 211, 252, 0.2);
-            border-radius: 16px;
-            padding: 12px 16px;
-            margin-bottom: 16px;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-        }}
-        .sticker-pill {{
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(56, 189, 248, 0.14);
-            border: 1px solid rgba(56, 189, 248, 0.36);
-            color: #7DD3FC;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            margin-right: 8px;
-            margin-bottom: 6px;
-        }}
-        .sticker-pink {{
-            background: rgba(244, 114, 182, 0.14);
-            border-color: rgba(244, 114, 182, 0.38);
-            color: #F9A8D4;
-        }}
-        .sticker-green {{
-            background: rgba(52, 211, 153, 0.14);
-            border-color: rgba(52, 211, 153, 0.38);
-            color: #6EE7B7;
-        }}
-        .sticker-amber {{
-            background: rgba(251, 191, 36, 0.14);
-            border-color: rgba(251, 191, 36, 0.38);
-            color: #FCD34D;
-        }}
-        .hero-title {{
-            font-size: 29px;
-            font-weight: 800;
-            color: #FFFFFF;
-            margin: 4px 0 6px 0;
-            letter-spacing: -0.3px;
-        }}
-        .hero-sub {{
-            font-size: 13.8px;
-            color: #BFD3EE;
-            margin: 0;
-        }}
-        div[data-testid="metric-container"] {{
-            background: rgba(12, 29, 56, 0.84);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(125, 211, 252, 0.2);
-            border-radius: 16px;
-            padding: 15px 18px;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
-            transition: transform 0.2s ease, border-color 0.2s ease;
-        }}
-        div[data-testid="metric-container"]:hover {{
-            transform: translateY(-3px);
-            border-color: #38BDF8;
-        }}
-        .stButton > button, .stDownloadButton > button {{
-            border-radius: 12px;
-            font-weight: 600;
-            border: 1px solid rgba(56, 189, 248, 0.35);
-        }}
-        .stButton > button:hover, .stDownloadButton > button:hover {{
-            border-color: #38BDF8;
-            box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        html, body {{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#08162c; border-radius:12px; }}
+      </style>
+    </head>
+    <body>{inner}</body>
+    </html>
+    """
+    components.html(html, height=height)
+
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stAppViewContainer"], .stApp, [data-testid="stHeader"] {
+        background: transparent !important;
+    }
+    .main .block-container {
+        position: relative;
+        z-index: 1;
+    }
+    [data-testid="stSidebar"] {
+        background: rgba(7, 18, 36, 0.88) !important;
+        backdrop-filter: blur(12px);
+        border-right: 1px solid rgba(125, 211, 252, 0.2);
+    }
+    .hero-box {
+        background: linear-gradient(125deg, rgba(15, 39, 76, 0.78) 0%, rgba(23, 58, 108, 0.74) 55%, rgba(9, 23, 46, 0.84) 100%);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(125, 211, 252, 0.34);
+        border-radius: 20px;
+        padding: 20px 24px;
+        margin-bottom: 14px;
+        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+    }
+    .motion-strip {
+        background: linear-gradient(90deg, rgba(12, 30, 58, 0.78), rgba(19, 47, 88, 0.76), rgba(12, 30, 58, 0.78));
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(125, 211, 252, 0.25);
+        border-radius: 16px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+    }
+    .sticker-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(56, 189, 248, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        color: #7DD3FC;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        margin-right: 8px;
+        margin-bottom: 6px;
+    }
+    .sticker-pink {
+        background: rgba(244, 114, 182, 0.16);
+        border-color: rgba(244, 114, 182, 0.42);
+        color: #F9A8D4;
+    }
+    .sticker-green {
+        background: rgba(52, 211, 153, 0.16);
+        border-color: rgba(52, 211, 153, 0.42);
+        color: #6EE7B7;
+    }
+    .sticker-amber {
+        background: rgba(251, 191, 36, 0.16);
+        border-color: rgba(251, 191, 36, 0.42);
+        color: #FCD34D;
+    }
+    .hero-title {
+        font-size: 29px;
+        font-weight: 800;
+        color: #FFFFFF;
+        margin: 4px 0 6px 0;
+        letter-spacing: -0.3px;
+    }
+    .hero-sub {
+        font-size: 13.8px;
+        color: #C7DAF2;
+        margin: 0;
+    }
+    div[data-testid="metric-container"] {
+        background: rgba(11, 28, 54, 0.78);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(125, 211, 252, 0.24);
+        border-radius: 16px;
+        padding: 15px 18px;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    div[data-testid="metric-container"]:hover {
+        transform: translateY(-3px);
+        border-color: #38BDF8;
+    }
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 12px;
+        font-weight: 600;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        border-color: #38BDF8;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def ask_gemini(key, prompt_text):
@@ -258,11 +497,13 @@ def render_mermaid_diagram(mermaid_code, height=430):
 
 with st.sidebar:
     st.markdown("### ⚙️ Control Center")
-    bg_mode = st.selectbox(
-        "🎞️ Background Motion",
-        ["Looping Video", "Animated GIF", "Minimal Static"],
+    motion_style = st.selectbox(
+        "🎞️ Background Motion Theme",
+        ["Energetic Data Flow", "Calm Pastel Waves", "Balanced Analytics"],
         index=0
     )
+    motion_intensity = st.slider("✨ Motion Glow Strength", 0.3, 1.0, 0.85, step=0.05)
+
     secret_key = ""
     try:
         secret_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -278,52 +519,46 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("##### 💖 Studio Stickers")
-    st.caption("✨ Smart BI • 🎞️ Motion BG • 🧠 AI Diagrams • 📄 PDF")
+    st.caption("✨ Live Canvas BG • 📊 Smart BI • 🧠 AI Diagrams • 📄 PDF")
 
-inject_ambient_styles(bg_mode)
+render_full_background_motion(motion_style, motion_intensity)
 
-# Top Animated Hero Banner
-h_col1, h_col2 = st.columns([4.4, 1.3])
+# Top Hero + Live Mini Animation Card
+h_col1, h_col2 = st.columns([4.3, 1.4])
 with h_col1:
     st.markdown(
         """
         <div class="hero-box">
             <div>
                 <span class="sticker-pill">✨ INSIGHTIQ STUDIO</span>
-                <span class="sticker-pill sticker-pink">💖 INTERACTIVE MOTION</span>
+                <span class="sticker-pill sticker-pink">💖 LIVE FULL-SCREEN MOTION</span>
                 <span class="sticker-pill sticker-green">📈 SMART FORECAST</span>
                 <span class="sticker-pill sticker-amber">🧠 AI DIAGRAMS</span>
             </div>
             <div class="hero-title">InsightIQ Interactive Intelligence Hub</div>
-            <div class="hero-sub">Pyara & smooth ambient motion with real-time BI charts, ML forecasting, what-if simulations, and AI-generated diagrams.</div>
+            <div class="hero-sub">Continuous animated data waves & neural nodes behind glassmorphic BI cards, ML forecasting, what-if simulator, and AI diagrams.</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 with h_col2:
-    st.markdown("##### 🎞️ Live Data GIF")
-    try:
-        st.image(DATA_GIF_1, use_container_width=True)
-    except Exception:
-        st.info("⚡ Motion Active")
+    st.markdown("**🎞️ Live Pulse**")
+    render_mini_motion_widget("growth_bars", height=118)
 
-# Project-Related Mini Ambient Media Strip
+# Project-Related Live Motion Reel Strip (3 smooth animated modules)
 st.markdown('<div class="motion-strip">', unsafe_allow_html=True)
-m_strip1, m_strip2, m_strip3 = st.columns([1.2, 2.8, 1.2])
-with m_strip1:
-    try:
-        st.image(DATA_GIF_2, use_container_width=True)
-    except Exception:
-        st.caption("📊 Analytics Loop")
-with m_strip2:
-    st.markdown("**🎬 Project Motion Reel: Automated Data Intelligence in Action**")
-    st.caption("Continuous visual flow linking raw business files → automated cleaning → trend forecasting → executive decisions.")
-with m_strip3:
-    try:
-        st.video(AMBIENT_VIDEO_URL)
-    except Exception:
-        st.caption("✨ Smooth Stream")
+st.markdown("**🎬 Live Project Motion Reel — Data Pipeline • Metric Growth • Trend Forecast**")
+r1, r2, r3 = st.columns(3)
+with r1:
+    render_mini_motion_widget("data_stream", height=96)
+    st.caption("⚡ Pipeline Node Stream")
+with r2:
+    render_mini_motion_widget("growth_bars", height=96)
+    st.caption("📊 Dynamic KPI Bars")
+with r3:
+    render_mini_motion_widget("trend_wave", height=96)
+    st.caption("🔮 Predictive Trend Wave")
 st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -459,8 +694,8 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_bar.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                    paper_bgcolor="rgba(11, 28, 54, 0.78)",
+                    plot_bgcolor="rgba(7, 18, 36, 0.78)",
                     margin=dict(t=45, b=20, l=12, r=12),
                     showlegend=False
                 )
@@ -476,7 +711,7 @@ if "df" in st.session_state:
                     template="plotly_dark"
                 )
                 fig_donut.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
+                    paper_bgcolor="rgba(11, 28, 54, 0.78)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_donut, use_container_width=True)
@@ -496,8 +731,8 @@ if "df" in st.session_state:
                 )
                 fig_trend.update_traces(line=dict(color="#38BDF8", width=2.5))
                 fig_trend.update_layout(
-                    paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                    plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                    paper_bgcolor="rgba(11, 28, 54, 0.78)",
+                    plot_bgcolor="rgba(7, 18, 36, 0.78)",
                     margin=dict(t=45, b=20, l=12, r=12)
                 )
                 st.plotly_chart(fig_trend, use_container_width=True)
@@ -527,8 +762,8 @@ if "df" in st.session_state:
                         template="plotly_dark"
                     )
                     fig_fc.update_layout(
-                        paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                        plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                        paper_bgcolor="rgba(11, 28, 54, 0.78)",
+                        plot_bgcolor="rgba(7, 18, 36, 0.78)",
                         margin=dict(t=45, b=20, l=12, r=12)
                     )
                     st.plotly_chart(fig_fc, use_container_width=True)
@@ -567,8 +802,8 @@ if "df" in st.session_state:
                 template="plotly_dark"
             )
             fig_sim.update_layout(
-                paper_bgcolor="rgba(12, 29, 56, 0.85)",
-                plot_bgcolor="rgba(8, 19, 38, 0.85)",
+                paper_bgcolor="rgba(11, 28, 54, 0.78)",
+                plot_bgcolor="rgba(7, 18, 36, 0.78)",
                 margin=dict(t=45, b=20, l=12, r=12),
                 showlegend=False
             )
