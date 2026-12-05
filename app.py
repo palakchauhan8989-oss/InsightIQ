@@ -19,6 +19,16 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
+def ask_gemini(key, prompt_text):
+    genai.configure(api_key=key)
+    for model_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+        try:
+            m = genai.GenerativeModel(model_name)
+            return m.generate_content(prompt_text).text
+        except Exception:
+            continue
+    return "⚠️ Gemini API call failed. Please verify your API key in Google AI Studio (usually starts with AIza)."
+
 st.title("📊 InsightIQ: Automated Data Analysis & Business Intelligence")
 st.caption("Upload raw business data for automated cleaning, forecasting, anomaly detection, and AI strategy.")
 
@@ -141,12 +151,9 @@ if "df" in st.session_state:
             if not api_key:
                 st.error("Please enter your Gemini API Key in the sidebar.")
             else:
-                genai.configure(api_key=api_key)
-                model = genai.GenerativeModel("gemini-2.5-flash")
                 prompt = f"Analyze this dataset summary and provide 4 sharp business insights and 3 strategic actions:\nColumns: {list(df.columns)}\nStats:\n{df.describe().to_string()}"
                 with st.spinner("Generating executive analysis..."):
-                    res = model.generate_content(prompt)
-                    st.session_state["ai_summary"] = res.text
+                    st.session_state["ai_summary"] = ask_gemini(api_key, prompt)
         st.markdown(st.session_state["ai_summary"])
         pdf_bytes = create_pdf_report(kpi_dict, st.session_state["ai_summary"])
         st.download_button("📥 Download Executive PDF Report", data=pdf_bytes, file_name="InsightIQ_Report.pdf", mime="application/pdf")
@@ -157,11 +164,8 @@ if "df" in st.session_state:
             if not api_key:
                 st.error("Please enter your Gemini API Key in the sidebar.")
             else:
-                genai.configure(api_key=api_key)
-                model = genai.GenerativeModel("gemini-2.5-flash")
                 chat_prompt = f"Dataset Columns: {list(df.columns)}\nSample Rows:\n{df.head(15).to_string()}\nSummary:\n{df.describe().to_string()}\nQuestion: {query}\nAnswer directly with exact figures."
                 with st.spinner("Analyzing..."):
-                    ans = model.generate_content(chat_prompt)
-                    st.write(ans.text)
+                    st.write(ask_gemini(api_key, chat_prompt))
 else:
     st.info("👈 Start by uploading a CSV/Excel file in the sidebar or clicking 'Load Sample Business Data'.")
