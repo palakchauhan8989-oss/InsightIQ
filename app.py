@@ -387,4 +387,38 @@ if "df" in st.session_state:
                         "1) 4 concise, high-impact findings citing exact numbers\n"
                         "2) 3 practical next steps for leadership\n\n"
                         f"Columns: {list(df.columns)}\n"
-                        f"Summary Statistics:\n{df.
+                        f"Summary Statistics:\n{df.describe().to_string()}"
+                    )
+                    with st.spinner("Synthesizing executive brief..."):
+                        st.session_state["ai_summary"] = ask_gemini(api_key, prompt)
+
+        with b2:
+            pdf_bytes = create_pdf_report(kpi_dict, st.session_state["ai_summary"])
+            st.download_button(
+                "📥 Download Executive PDF",
+                data=pdf_bytes,
+                file_name="InsightIQ_Executive_Brief.pdf",
+                mime="application/pdf",
+                use_container_width=True
+            )
+
+        st.markdown("---")
+        st.markdown(st.session_state["ai_summary"])
+
+    with tab5:
+        query = st.text_input("Ask a question about the current dataset", placeholder="e.g., Compare average cost and profit across categories")
+        if query:
+            if not api_key:
+                st.error("Please add your Gemini API Key in the sidebar.")
+            else:
+                chat_prompt = (
+                    f"Columns: {list(df.columns)}\n"
+                    f"Sample Rows:\n{df.head(15).to_string()}\n"
+                    f"Summary Stats:\n{df.describe().to_string()}\n"
+                    f"Question: {query}\n"
+                    "Respond clearly and concisely using exact figures from the dataset."
+                )
+                with st.spinner("Analyzing dataset..."):
+                    st.markdown(ask_gemini(api_key, chat_prompt))
+else:
+    st.info("👈 Upload a **CSV / Excel** file in the sidebar or click **Load Sample Business Data** to begin.")
